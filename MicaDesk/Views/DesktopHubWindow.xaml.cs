@@ -63,25 +63,16 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     // Single unified transition clock & state machine (replaces competing BeginAnimations + delay timers)
     private HubVisualState _visualState = HubVisualState.Expanded;
     private bool _transitionActive;
-    private bool _collapseLayoutApplied;
     private bool _heightResizeActive;
-    private bool _fadeEmptyCourses;
-    private bool _fadeEmptyTasks;
-    private bool _fadeEmptyCountUps;
     private readonly Stopwatch _transitionWatch = new();
-    private double _transitionDurationMs = 240.0;
+    private double _transitionDurationMs = 210.0;
     private double _fadeStartTopBarOp;
     private double _fadeStartBottomBarOp;
     private double _fadeStartDetailOp;
-    private double _fadeStartCoursesOp;
-    private double _fadeStartTasksOp;
-    private double _fadeStartCountUpsOp;
     private double _animStartTopBarH;
     private double _animTargetTopBarH;
     private double _animStartBotBarH;
     private double _animTargetBotBarH;
-    private double _animStartPadTop;
-    private double _animTargetPadTop;
     private double _animStartHeight;
     private double _animTargetHeight;
     private double _animStartTop;
@@ -156,6 +147,11 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
             ++_deactivateCheckVersion;
             _deactivateTimer.Stop();
             _isUserInteracting = true;
+            if (!_viewModel.IsPinned && !_viewModel.IsElevated && !_isAwakeningFromClick)
+            {
+                _viewModel.IsElevated = true;
+                Win32WindowHelper.SetDesktopCardZOrderMode(this, elevatedTopmost: true, activate: false);
+            }
             UpdateHubChromeVisibility(animate: _hasCompletedInitialLoad);
         };
 
@@ -591,7 +587,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         {
             StopUnifiedTransition();
             _widgetViewModel.IsHubExpanded = shouldShowTop;
-            OverviewScrollViewer.Padding = new Thickness(14, shouldShowTop ? 6 : 12, 14, 10);
+            OverviewScrollViewer.Padding = new Thickness(14, 10, 14, 10);
             TopBarBorder.Height = shouldShowTop ? TopBarExpandedHeight : 0;
             BottomTabBarBorder.Height = shouldShowBottom ? BottomTabBarExpandedHeight : 0;
             ApplyChromeSteadyVisuals(shouldShowTop, shouldShowBottom);
@@ -606,19 +602,23 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         if (!changed) return;
 
-        // Capture actual current visuals BEFORE switching state so rapid reversals never snap
+        // Capture actual current chrome visuals BEFORE switching state so rapid reversals never snap
         double curTopOp = TopBarBorder.Opacity;
         double curBotOp = BottomTabBarBorder.Opacity;
-        double curDetailOp = WeatherConditionTextBlock.Opacity;
-        double curCoursesOp = OverviewCoursesSection.Opacity;
-        double curTasksOp = OverviewTasksSection.Opacity;
-        double curCountUpsOp = OverviewCountUpsSection.Opacity;
+        double curRefreshOp = WeatherRefreshButton.Opacity;
         double curTopH = double.IsNaN(TopBarBorder.Height) ? TopBarBorder.ActualHeight : TopBarBorder.Height;
         double curBotH = double.IsNaN(BottomTabBarBorder.Height) ? BottomTabBarBorder.ActualHeight : BottomTabBarBorder.Height;
-        double curPadTop = OverviewScrollViewer.Padding.Top;
 
         // Clear any leftover WPF storyboards on chrome elements (unified clock owns them exclusively)
         ClearChromeAnimations();
+
+        _fadeStartTopBarOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curTopOp;
+        _fadeStartBottomBarOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curBotOp;
+        _fadeStartDetailOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curRefreshOp;
+        _animStartTopBarH = curTopH;
+        _animTargetTopBarH = shouldShowTop ? TopBarExpandedHeight : 0.0;
+        _animStartBotBarH = curBotH;
+        _animTargetBotBarH = shouldShowBottom ? BottomTabBarExpandedHeight : 0.0;
 
         if (shouldShowTop)
         {
@@ -627,67 +627,20 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
                 _preExpandTop = Top;
             }
 
-            _fadeEmptyCourses = false;
-            _fadeEmptyTasks = false;
-            _fadeEmptyCountUps = false;
-
-            // Pre-hide newly revealed elements at their current opacity (0 when expanding from compact)
-            TopBarBorder.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curTopOp;
-            BottomTabBarBorder.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curBotOp;
-            foreach (var el in GetExpandedDetailElements())
-            {
-                el.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curDetailOp;
-            }
-            if (_fadeEmptyCourses) OverviewCoursesSection.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curCoursesOp;
-            if (_fadeEmptyTasks) OverviewTasksSection.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curTasksOp;
-            if (_fadeEmptyCountUps) OverviewCountUpsSection.Opacity = _visualState == HubVisualState.Compact ? 0.0 : curCountUpsOp;
-
-            _fadeStartTopBarOp = TopBarBorder.Opacity;
-            _fadeStartBottomBarOp = BottomTabBarBorder.Opacity;
-            _fadeStartDetailOp = WeatherConditionTextBlock.Opacity;
-            _fadeStartCoursesOp = OverviewCoursesSection.Opacity;
-            _fadeStartTasksOp = OverviewTasksSection.Opacity;
-            _fadeStartCountUpsOp = OverviewCountUpsSection.Opacity;
-
-            // Animate bar heights & padding in lockstep with window height (zero Frame-0 vertical jump)
-            _animStartTopBarH = curTopH;
-            _animTargetTopBarH = TopBarExpandedHeight;
-            _animStartBotBarH = curBotH;
-            _animTargetBotBarH = shouldShowBottom ? BottomTabBarExpandedHeight : 0;
-            _animStartPadTop = curPadTop;
-            _animTargetPadTop = 6.0;
-
+            TopBarBorder.Opacity = _fadeStartTopBarOp;
+            BottomTabBarBorder.Opacity = _fadeStartBottomBarOp;
+            WeatherRefreshButton.Opacity = _fadeStartDetailOp;
             _widgetViewModel.IsHubExpanded = true;
-            if (_viewModel.IsOverviewTabActive)
-            {
-                OverviewContentStack.InvalidateMeasure();
-                OverviewContentStack.UpdateLayout();
-            }
 
             PrepareHeightEndpoints();
-            StartUnifiedTransition(HubVisualState.Expanding, durationMs: 240.0);
+            StartUnifiedTransition(HubVisualState.Expanding, durationMs: 210.0);
         }
         else
         {
-            _fadeStartTopBarOp = curTopOp;
-            _fadeStartBottomBarOp = curBotOp;
-            _fadeStartDetailOp = curDetailOp;
-            _fadeStartCoursesOp = curCoursesOp;
-            _fadeStartTasksOp = curTasksOp;
-            _fadeStartCountUpsOp = curCountUpsOp;
-            _animStartTopBarH = curTopH;
-            _animTargetTopBarH = 0.0;
-            _animStartBotBarH = curBotH;
-            _animTargetBotBarH = 0.0;
-            _animStartPadTop = curPadTop;
-            _animTargetPadTop = 12.0;
-
-            _fadeEmptyCourses = false;
-            _fadeEmptyTasks = false;
-            _fadeEmptyCountUps = false;
-
-            _collapseLayoutApplied = false;
-            StartUnifiedTransition(HubVisualState.Collapsing, durationMs: 240.0);
+            _widgetViewModel.IsHubExpanded = false;
+            PrepareHeightEndpoints(desiredTopOverride: _preExpandTop);
+            StartUnifiedTransition(HubVisualState.Collapsing, durationMs: 190.0);
+            _heightResizeActive = true;
         }
     }
 
@@ -781,107 +734,53 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         if (_visualState == HubVisualState.Expanding)
         {
-            // Stage 1 (0..210ms): Smooth window height + chrome bar height unfold in lockstep
-            double ht = Math.Clamp(elapsed / 210.0, 0.0, 1.0);
-            double hEase = EaseOutCubic(ht);
-            TopBarBorder.Height = Lerp(_animStartTopBarH, _animTargetTopBarH, hEase);
-            BottomTabBarBorder.Height = Lerp(_animStartBotBarH, _animTargetBotBarH, hEase);
-            OverviewScrollViewer.Padding = new Thickness(14, Lerp(_animStartPadTop, _animTargetPadTop, hEase), 14, 10);
+            // Single continuous smooth unfold: TopBar + BottomTabBar + Window Height in lockstep (zero internal layout shift)
+            double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
+            double ease = EaseOutCubic(t);
 
-            _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * hEase;
-            _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * hEase;
+            TopBarBorder.Height = Lerp(_animStartTopBarH, _animTargetTopBarH, ease);
+            BottomTabBarBorder.Height = Lerp(_animStartBotBarH, _animTargetBotBarH, ease);
+
+            _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
+            _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
             Win32WindowHelper.ResizeWindowFastDips(this, Left, _animCurrentTop, Width, _animCurrentHeight, ref _lastAnimPxY, ref _lastAnimPxH);
 
-            // Stage 2 (30..240ms): Staggered gentle text & bar fade-in
-            double barEase = EaseOutCubic(Math.Clamp((elapsed - 30.0) / 180.0, 0.0, 1.0));
-            double botEase = EaseOutCubic(Math.Clamp((elapsed - 45.0) / 185.0, 0.0, 1.0));
-            double weatherEase = EaseOutCubic(Math.Clamp((elapsed - 35.0) / 180.0, 0.0, 1.0));
-            double headerEase = EaseOutCubic(Math.Clamp((elapsed - 55.0) / 185.0, 0.0, 1.0));
-
-            TopBarBorder.Opacity = Lerp(_fadeStartTopBarOp, 1.0, barEase);
-            TopBarTransform.Y = -4.0 * (1.0 - barEase);
+            double opEase = EaseOutCubic(Math.Clamp((elapsed - 20.0) / Math.Max(1.0, _transitionDurationMs - 20.0), 0.0, 1.0));
+            TopBarBorder.Opacity = Lerp(_fadeStartTopBarOp, 1.0, opEase);
+            TopBarTransform.Y = -3.0 * (1.0 - opEase);
 
             if (_isBottomBarVisible)
             {
-                BottomTabBarBorder.Opacity = Lerp(_fadeStartBottomBarOp, 1.0, botEase);
-                BottomTabBarTransform.Y = 5.0 * (1.0 - botEase);
+                BottomTabBarBorder.Opacity = Lerp(_fadeStartBottomBarOp, 1.0, opEase);
+                BottomTabBarTransform.Y = 4.0 * (1.0 - opEase);
             }
 
-            WeatherConditionTextBlock.Opacity = Lerp(_fadeStartDetailOp, 1.0, weatherEase);
-            WeatherRangeTextBlock.Opacity = Lerp(_fadeStartDetailOp, 1.0, weatherEase);
-            WeatherRefreshButton.Opacity = Lerp(_fadeStartDetailOp, 0.68, weatherEase);
+            WeatherRefreshButton.Opacity = Lerp(_fadeStartDetailOp, 0.68, opEase);
 
-            CoursesHeaderGrid.Opacity = Lerp(_fadeStartDetailOp, 1.0, headerEase);
-            TasksHeaderGrid.Opacity = Lerp(_fadeStartDetailOp, 1.0, headerEase);
-            HolidayHeaderPanel.Opacity = Lerp(_fadeStartDetailOp, 1.0, headerEase);
-            CountUpsHeaderGrid.Opacity = Lerp(_fadeStartDetailOp, 1.0, headerEase);
-
-            if (_fadeEmptyCourses) OverviewCoursesSection.Opacity = Lerp(_fadeStartCoursesOp, 1.0, headerEase);
-            if (_fadeEmptyTasks) OverviewTasksSection.Opacity = Lerp(_fadeStartTasksOp, 1.0, headerEase);
-            if (_fadeEmptyCountUps) OverviewCountUpsSection.Opacity = Lerp(_fadeStartCountUpsOp, 1.0, headerEase);
-
-            if (elapsed >= _transitionDurationMs)
+            if (t >= 1.0)
             {
                 CommitTransitionComplete(expanded: true);
             }
         }
         else if (_visualState == HubVisualState.Collapsing)
         {
-            const double fadePhaseMs = 65.0;
-            // Phase A (0..65ms): Gently fade out chrome & expanded detail text first
-            double fadeEase = EaseOutCubic(Math.Clamp(elapsed / fadePhaseMs, 0.0, 1.0));
-            double inv = 1.0 - fadeEase;
+            // Single continuous smooth fold: chrome bars fade & retract in lockstep with window height (zero phase-switch snap)
+            double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
+            double ease = EaseOutCubic(t);
+            double invOp = 1.0 - EaseOutCubic(Math.Clamp(elapsed / (_transitionDurationMs * 0.65), 0.0, 1.0));
 
-            TopBarBorder.Opacity = _fadeStartTopBarOp * inv;
-            BottomTabBarBorder.Opacity = _fadeStartBottomBarOp * inv;
-            double detailOp = _fadeStartDetailOp * inv;
-            WeatherConditionTextBlock.Opacity = detailOp;
-            WeatherRangeTextBlock.Opacity = detailOp;
-            WeatherRefreshButton.Opacity = Math.Min(0.68, detailOp);
-            CoursesHeaderGrid.Opacity = detailOp;
-            TasksHeaderGrid.Opacity = detailOp;
-            HolidayHeaderPanel.Opacity = detailOp;
-            CountUpsHeaderGrid.Opacity = detailOp;
+            TopBarBorder.Opacity = _fadeStartTopBarOp * invOp;
+            BottomTabBarBorder.Opacity = _fadeStartBottomBarOp * invOp;
+            WeatherRefreshButton.Opacity = _fadeStartDetailOp * invOp;
 
-            if (_fadeEmptyCourses) OverviewCoursesSection.Opacity = _fadeStartCoursesOp * inv;
-            if (_fadeEmptyTasks) OverviewTasksSection.Opacity = _fadeStartTasksOp * inv;
-            if (_fadeEmptyCountUps) OverviewCountUpsSection.Opacity = _fadeStartCountUpsOp * inv;
+            TopBarBorder.Height = Lerp(_animStartTopBarH, 0.0, ease);
+            BottomTabBarBorder.Height = Lerp(_animStartBotBarH, 0.0, ease);
 
-            // Phase B (65..240ms): Collapse invisible detail bindings once, then smoothly shrink bars + window in lockstep
-            if (elapsed >= fadePhaseMs)
-            {
-                if (!_collapseLayoutApplied)
-                {
-                    _collapseLayoutApplied = true;
-                    _widgetViewModel.IsHubExpanded = false;
+            _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
+            _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
+            Win32WindowHelper.ResizeWindowFastDips(this, Left, _animCurrentTop, Width, _animCurrentHeight, ref _lastAnimPxY, ref _lastAnimPxH);
 
-                    // Non-empty cards stay crisp
-                    OverviewCoursesSection.Opacity = 1.0;
-                    OverviewTasksSection.Opacity = 1.0;
-                    OverviewCountUpsSection.Opacity = 1.0;
-
-                    if (_viewModel.IsOverviewTabActive)
-                    {
-                        OverviewContentStack.InvalidateMeasure();
-                        OverviewContentStack.UpdateLayout();
-                    }
-
-                    _heightResizeActive = true;
-                    PrepareHeightEndpoints(desiredTopOverride: _preExpandTop);
-                }
-
-                double st = Math.Clamp((elapsed - fadePhaseMs) / Math.Max(1.0, _transitionDurationMs - fadePhaseMs), 0.0, 1.0);
-                double sEase = EaseOutCubic(st);
-                TopBarBorder.Height = Lerp(_animStartTopBarH, 0.0, sEase);
-                BottomTabBarBorder.Height = Lerp(_animStartBotBarH, 0.0, sEase);
-                OverviewScrollViewer.Padding = new Thickness(14, Lerp(_animStartPadTop, 12.0, sEase), 14, 10);
-
-                _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * sEase;
-                _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * sEase;
-                Win32WindowHelper.ResizeWindowFastDips(this, Left, _animCurrentTop, Width, _animCurrentHeight, ref _lastAnimPxY, ref _lastAnimPxH);
-            }
-
-            if (elapsed >= _transitionDurationMs)
+            if (t >= 1.0)
             {
                 CommitTransitionComplete(expanded: false);
             }
@@ -909,7 +808,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         _widgetViewModel.IsHubExpanded = expanded;
         TopBarBorder.Height = expanded ? TopBarExpandedHeight : 0;
         BottomTabBarBorder.Height = (expanded && _isBottomBarVisible) ? BottomTabBarExpandedHeight : 0;
-        OverviewScrollViewer.Padding = new Thickness(14, expanded ? 6 : 12, 14, 10);
+        OverviewScrollViewer.Padding = new Thickness(14, 10, 14, 10);
         ApplyChromeSteadyVisuals(expanded, _isBottomBarVisible);
 
         if (_viewModel.IsOverviewTabActive)
@@ -964,7 +863,9 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         foreach (var el in GetExpandedDetailElements())
         {
             el.BeginAnimation(OpacityProperty, null);
-            el.Opacity = ReferenceEquals(el, WeatherRefreshButton) && opacity >= 0.99 ? 0.68 : opacity;
+            el.Opacity = ReferenceEquals(el, WeatherRefreshButton)
+                ? (opacity >= 0.99 ? 0.68 : 0.0)
+                : 1.0;
         }
         OverviewCoursesSection.BeginAnimation(OpacityProperty, null);
         OverviewCoursesSection.Opacity = 1.0;
@@ -1323,7 +1224,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
             ? measuredHeight
             : (OverviewContentStack.ActualHeight > 20 ? OverviewContentStack.ActualHeight : 80);
 
-        double verticalPad = _isTopBarVisible ? 18 : 24;
+        double verticalPad = 22;
         double topH = _isTopBarVisible ? TopBarExpandedHeight : 0;
         double botH = _isBottomBarVisible ? BottomTabBarExpandedHeight : 0;
         double desired = Math.Ceiling(contentHeight + verticalPad + topH + botH);

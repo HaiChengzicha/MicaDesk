@@ -101,9 +101,9 @@
                                     <Border x:Name="DayPill"
                                             CornerRadius="6"
                                             Background="Transparent"
-                                            Padding="2,5"
+                                            Padding="2,7"
                                             SnapsToDevicePixels="True">
-                                        <StackPanel HorizontalAlignment="Center">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                                             <TextBlock x:Name="DayText"
                                                        Text="{Binding Label}"
                                                        FontSize="11.5"
@@ -116,17 +116,21 @@
                                                        FontSize="9"
                                                        Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                        HorizontalAlignment="Center"
-                                                       Margin="0,1,0,0" />
-                                            <Grid Height="10" Margin="0,2,0,0" HorizontalAlignment="Center">
+                                                       Margin="0,2,0,0" />
+                                            <Grid x:Name="IndicatorHost"
+                                                  Height="8"
+                                                  Margin="0,2,0,0"
+                                                  HorizontalAlignment="Center"
+                                                  Visibility="Collapsed">
                                                 <Ellipse x:Name="CourseDot"
                                                          Width="4"
                                                          Height="4"
                                                          VerticalAlignment="Center"
                                                          Fill="{DynamicResource SystemAccentColorPrimaryBrush}"
-                                                         Opacity="0" />
+                                                         Visibility="Collapsed" />
                                                 <TextBlock x:Name="HolidayTag"
                                                            Text="休"
-                                                           FontSize="8.5"
+                                                           FontSize="8"
                                                            FontWeight="SemiBold"
                                                            Foreground="#FF2EA86A"
                                                            VerticalAlignment="Center"
@@ -136,9 +140,11 @@
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <DataTrigger Binding="{Binding HasCourses}" Value="True">
-                                            <Setter TargetName="CourseDot" Property="Opacity" Value="0.82" />
+                                            <Setter TargetName="IndicatorHost" Property="Visibility" Value="Visible" />
+                                            <Setter TargetName="CourseDot" Property="Visibility" Value="Visible" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding IsHolidayOffDay}" Value="True">
+                                            <Setter TargetName="IndicatorHost" Property="Visibility" Value="Visible" />
                                             <Setter TargetName="CourseDot" Property="Visibility" Value="Collapsed" />
                                             <Setter TargetName="HolidayTag" Property="Visibility" Value="Visible" />
                                         </DataTrigger>

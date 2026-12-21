@@ -206,19 +206,10 @@
                                         VerticalAlignment="Top"
                                         SizeChanged="OnOverviewContentSizeChanged">
 
-                                <!-- Section A: Weather + Date Hero (collapses to single compact row when resting) -->
+                                <!-- Section A: Weather + Date Hero -->
                                 <Grid x:Name="OverviewWeatherSection"
+                                      Margin="0,0,0,8"
                                       Visibility="{Binding ShowWeather, Converter={StaticResource BoolToVis}}">
-                                    <Grid.Style>
-                                        <Style TargetType="Grid">
-                                            <Setter Property="Margin" Value="0,0,0,6" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsHubExpanded}" Value="True">
-                                                    <Setter Property="Margin" Value="0,0,0,10" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </Grid.Style>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
@@ -266,14 +257,12 @@
 
                                         <TextBlock x:Name="WeatherConditionTextBlock"
                                                    Text="{Binding WeatherConditionText}"
-                                                   Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
                                                    FontSize="{StaticResource FontSizeBody}"
                                                    Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                    TextTrimming="CharacterEllipsis"
                                                    Margin="0,3,0,0" />
                                         <TextBlock x:Name="WeatherRangeTextBlock"
                                                    Text="{Binding WeatherRangeText}"
-                                                   Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
                                                    Style="{StaticResource TabularTextStyle}"
                                                    FontSize="{StaticResource FontSizeMeta}"
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
@@ -283,7 +272,7 @@
                                     <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Button x:Name="WeatherRefreshButton"
                                                 Command="{Binding RefreshAllCommand}"
-                                                Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
+                                                IsHitTestVisible="{Binding IsHubExpanded}"
                                                 Style="{StaticResource SmallIconButtonStyle}"
                                                 Width="22"
                                                 Height="22"
@@ -318,8 +307,7 @@
                                         MouseLeftButtonUp="OnOverviewCoursesCardClicked">
                                     <StackPanel>
                                         <Grid x:Name="CoursesHeaderGrid"
-                                              Margin="0,0,0,4"
-                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                              Margin="0,0,0,4">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <ui:SymbolIcon Symbol="Book20"
                                                                FontSize="12"
@@ -416,8 +404,7 @@
                                         Margin="0,0,0,8">
                                     <StackPanel>
                                         <Grid x:Name="TasksHeaderGrid"
-                                              Margin="0,0,0,4"
-                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                              Margin="0,0,0,4">
                                             <TextBlock Text="今日重点"
                                                        FontSize="10.5"
                                                        FontWeight="SemiBold"
@@ -689,7 +676,6 @@
                                             </Grid.RowDefinitions>
                                             <StackPanel x:Name="HolidayHeaderPanel"
                                                         Grid.Row="0"
-                                                        Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
                                                         Orientation="Horizontal"
                                                         VerticalAlignment="Center"
                                                         Margin="0,0,0,4">
@@ -743,8 +729,7 @@
                                         Margin="0,0,0,4">
                                     <StackPanel>
                                         <Grid x:Name="CountUpsHeaderGrid"
-                                              Margin="0,0,0,4"
-                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                              Margin="0,0,0,4">
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <ui:SymbolIcon Symbol="Clock16"
                                                                FontSize="10.5"
