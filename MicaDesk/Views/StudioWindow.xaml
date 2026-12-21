@@ -1,0 +1,1317 @@
+<Window x:Class="MicaDesk.Views.StudioWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:vm="clr-namespace:MicaDesk.ViewModels"
+        Title="MicaDesk 控制中心"
+        Width="1060"
+        Height="700"
+        MinWidth="880"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource MicaDeskFontFamily}"
+        FontSize="{StaticResource FontSizeBody}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        Background="{DynamicResource ApplicationBackgroundBrush}"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome GlassFrameThickness="-1"
+                      CaptionHeight="38"
+                      ResizeBorderThickness="6"
+                      CornerRadius="0"
+                      UseAeroCaptionButtons="True" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <Style x:Key="StudioNavRadioStyle" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Height" Value="36" />
+            <Setter Property="Margin" Value="0,1.5" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="NavBg"
+                                Background="Transparent"
+                                CornerRadius="7"
+                                Padding="11,0"
+                                SnapsToDevicePixels="True">
+                            <Grid>
+                                <Border x:Name="ActiveBar"
+                                        Width="3"
+                                        Height="16"
+                                        CornerRadius="1.5"
+                                        HorizontalAlignment="Left"
+                                        Margin="-11,0,0,0"
+                                        Background="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                        Visibility="Collapsed" />
+                                <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Left" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavBg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="NavBg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="StudioCardStyle" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+
+        <Style x:Key="CaptionButtonStyle" TargetType="Button">
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="38" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="WindowChrome.IsHitTestVisibleInChrome" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CaptionCloseButtonStyle" TargetType="Button" BasedOn="{StaticResource CaptionButtonStyle}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#FFE81123" />
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="RootLayoutGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Custom Mica Title Bar (uses native Win11 caption buttons on the right) -->
+        <Grid Grid.Row="0" Background="Transparent" Margin="0,0,144,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                <Border Width="8" Height="8" CornerRadius="4" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,0,9,0" />
+                <TextBlock Text="MicaDesk 控制中心"
+                           FontSize="12.5"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                           VerticalAlignment="Center" />
+                <TextBlock Text="v3.0"
+                           FontSize="10.5"
+                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                           Margin="7,0,0,0"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Main Split Layout -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="196" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Rail -->
+            <Border Grid.Column="0"
+                    Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                    BorderThickness="0,1,1,0"
+                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    Padding="12,14">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom"
+                               Text="关闭控制中心不会退出桌面卡片"
+                               FontSize="10"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               Margin="8,0,0,2"
+                               TextWrapping="Wrap" />
+
+                    <StackPanel>
+                        <TextBlock Text="规划与学习" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="10,2,0,4" />
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsCalendarSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="CalendarMonth20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="大月历 &amp; 日程" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsCoursesSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Book20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="课程表" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsSpecialDatesSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Star20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="倒计时 &amp; 纪念日" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <TextBlock Text="个性化与扩展" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="10,14,0,4" />
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsModulesSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Grid20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="模块中心" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsAppearanceSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Color20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="外观与桌面卡片" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="StudioNav"
+                                     Visibility="{Binding EnableServerTab, Converter={StaticResource BoolToVis}}"
+                                     IsChecked="{Binding IsServerSectionActive, Mode=TwoWay}"
+                                     Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Server20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="服务器与网盘" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+
+                        <RadioButton GroupName="StudioNav" IsChecked="{Binding IsSettingsSectionActive, Mode=TwoWay}" Style="{StaticResource StudioNavRadioStyle}">
+                            <StackPanel Orientation="Horizontal">
+                                <ui:SymbolIcon Symbol="Settings20" FontSize="16" Margin="0,0,10,0" />
+                                <TextBlock Text="系统与数据" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </RadioButton>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Right Main Content Host with smooth section entrance transform -->
+            <Border Grid.Column="1"
+                    BorderThickness="0,1,0,0"
+                    BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                    Padding="22,18">
+                <Grid x:Name="SectionContentHost">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="SectionContentTransform" X="0" Y="0" />
+                    </Grid.RenderTransform>
+
+                    <!-- Section 0: Full-Month Calendar & Schedule -->
+                    <Grid Visibility="{Binding IsCalendarSectionActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="280" />
+                        </Grid.ColumnDefinitions>
+
+                        <Grid Grid.Column="0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <Grid Grid.Row="0" Margin="0,0,0,12">
+                                <TextBlock Text="{Binding MonthTitleText}" Style="{StaticResource TabularTextStyle}" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <Button Command="{Binding ClearCompletedTasksCommand}"
+                                            Style="{StaticResource CompactPillButtonStyle}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            Height="28" Padding="10,0" Margin="0,0,10,0" Content="清理已完成" />
+                                    <Button Command="{Binding PrevMonthCommand}" Style="{StaticResource SmallIconButtonStyle}" Width="28" Height="28" ToolTip="上个月">
+                                        <ui:SymbolIcon Symbol="ChevronLeft16" FontSize="13" />
+                                    </Button>
+                                    <Button Command="{Binding JumpTodayCommand}" Style="{StaticResource CompactPillButtonStyle}" Height="28" Margin="4,0" Content="今天" />
+                                    <Button Command="{Binding NextMonthCommand}" Style="{StaticResource SmallIconButtonStyle}" Width="28" Height="28" ToolTip="下个月">
+                                        <ui:SymbolIcon Symbol="ChevronRight16" FontSize="13" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+
+                            <ItemsControl Grid.Row="1" ItemsSource="{x:Static vm:StudioViewModel.WeekdayHeaders}" Margin="0,0,0,4">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" HorizontalAlignment="Center" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,2,0,4" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <ItemsControl Grid.Row="2" ItemsSource="{Binding CalendarCells}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate><UniformGrid Columns="7" Rows="6" /></ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:StudioCalendarCell}">
+                                        <Button Command="{Binding DataContext.SelectDateCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                CommandParameter="{Binding}"
+                                                HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"
+                                                Margin="2" Padding="0" Cursor="Hand">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="CellBorder" CornerRadius="7" BorderThickness="1"
+                                                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                            Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                                                            Padding="5,4" SnapsToDevicePixels="True">
+                                                        <StackPanel>
+                                                            <Grid Margin="0,0,0,2">
+                                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                                    <Border x:Name="DayPill" CornerRadius="4" Padding="4,0" Background="Transparent">
+                                                                        <TextBlock x:Name="DayNumText" Text="{Binding DayNumberText}" Style="{StaticResource TabularTextStyle}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                    </Border>
+                                                                    <TextBlock Text="{Binding HolidayNameText}" Visibility="{Binding HasHolidayName, Converter={StaticResource BoolToVis}}"
+                                                                               FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextTrimming="CharacterEllipsis" MaxWidth="38" Margin="2,0,0,0" VerticalAlignment="Center" />
+                                                                </StackPanel>
+                                                                <Border Visibility="{Binding HasHolidayBadge, Converter={StaticResource BoolToVis}}" HorizontalAlignment="Right" VerticalAlignment="Center" CornerRadius="3" Padding="3,0">
+                                                                    <Border.Style>
+                                                                        <Style TargetType="Border">
+                                                                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsOffDay}" Value="True"><Setter Property="Background" Value="#243BB273" /></DataTrigger>
+                                                                                <DataTrigger Binding="{Binding IsWorkdayAdjustment}" Value="True"><Setter Property="Background" Value="#28D97706" /></DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </Border.Style>
+                                                                    <TextBlock Text="{Binding HolidayBadgeText}" FontSize="9" FontWeight="SemiBold">
+                                                                        <TextBlock.Style>
+                                                                            <Style TargetType="TextBlock">
+                                                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding IsOffDay}" Value="True"><Setter Property="Foreground" Value="#FF2EA86A" /></DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding IsWorkdayAdjustment}" Value="True"><Setter Property="Foreground" Value="#FFD97706" /></DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </TextBlock.Style>
+                                                                    </TextBlock>
+                                                                </Border>
+                                                            </Grid>
+                                                            <TextBlock Visibility="{Binding HasSpecialDate, Converter={StaticResource BoolToVis}}" Text="{Binding SpecialDateTitle, StringFormat='★ {0}'}" FontSize="9.5" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="1,0,0,1" />
+                                                            <ItemsControl ItemsSource="{Binding PreviewTitles}">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="3" Padding="3,0.5" Margin="0,1,0,0">
+                                                                            <TextBlock Text="{Binding}" FontSize="9.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                                        </Border>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="{Binding MoreCountText}" Visibility="{Binding HasMoreCount, Converter={StaticResource BoolToVis}}" Style="{StaticResource TabularTextStyle}" FontSize="9" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="2,1,0,0" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False"><Setter TargetName="CellBorder" Property="Opacity" Value="0.4" /></DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                            <Setter TargetName="DayPill" Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                            <Setter TargetName="DayNumText" Property="Foreground" Value="White" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                            <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                            <Setter TargetName="CellBorder" Property="BorderThickness" Value="1.5" />
+                                                        </DataTrigger>
+                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="CellBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /></Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+
+                        <Border Grid.Column="2" Style="{StaticResource StudioCardStyle}" Padding="14">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                                    <TextBlock Text="{Binding SelectedDayHeaderText}" Style="{StaticResource TabularTextStyle}" FontSize="15" FontWeight="SemiBold" />
+                                    <TextBlock Text="{Binding SelectedDayHolidayNote}" Visibility="{Binding HasSelectedDayHolidayNote, Converter={StaticResource BoolToVis}}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,3,0,0" />
+                                    <ComboBox ItemsSource="{x:Static vm:StudioViewModel.DayFilterModes}" SelectedItem="{Binding SelectedDayFilterMode, Mode=TwoWay}" Margin="0,8,0,0" />
+                                    <TextBlock Text="{Binding CalendarActionFeedback}" FontSize="10.5" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,5,0,0" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{Binding SelectedDaySpecialDates}" Visibility="{Binding HasSelectedDaySpecialDates, Converter={StaticResource BoolToVis}}" Margin="0,6,0,0">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="5" Padding="7,3" Margin="0,2">
+                                                    <TextBlock Text="{Binding}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" TextTrimming="CharacterEllipsis" />
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <Border DockPanel.Dock="Bottom" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="0,10,0,0" Margin="0,8,0,0">
+                                    <StackPanel>
+                                        <ui:TextBox Text="{Binding NewTaskTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="在选中日期添加日程..." Margin="0,0,0,6" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ui:TextBox Grid.Column="0" Text="{Binding NewTaskTimeInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="18:00" FontSize="{StaticResource FontSizeMeta}" />
+                                            <CheckBox Grid.Column="1" IsChecked="{Binding NewTaskIsDdl, Mode=TwoWay}" Content="DDL" FontSize="{StaticResource FontSizeMeta}" Margin="6,0" VerticalAlignment="Center" />
+                                            <Button Grid.Column="2" Command="{Binding AddTaskForSelectedDayCommand}" Content="添加" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="30" Padding="12,0" />
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <ScrollViewer Style="{StaticResource ThinScrollViewerStyle}">
+                                    <StackPanel>
+                                        <TextBlock Text="当前筛选下暂无日程" Visibility="{Binding IsSelectedDayTasksEmpty, Converter={StaticResource BoolToVis}}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,8,0,0" />
+                                        <ItemsControl ItemsSource="{Binding SelectedDaySchedules}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:StudioDayTaskItem}">
+                                                    <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="8,6" Margin="0,3">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox Grid.Column="0" IsChecked="{Binding IsDone, Mode=OneWay}" Command="{Binding ToggleDoneCommand}" Style="{StaticResource ScheduleCheckBoxStyle}" Margin="0,0,8,0" />
+                                                            <TextBlock Grid.Column="1" Text="{Binding Title}" TextWrapping="Wrap" VerticalAlignment="Center">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                                                                <Setter Property="TextDecorations" Value="Strikethrough" />
+                                                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                            <TextBlock Grid.Column="2" Text="{Binding TimeText}" Style="{StaticResource TabularTextStyle}" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="6,0,4,0" VerticalAlignment="Center" />
+                                                            <Button Grid.Column="3" Command="{Binding DeleteCommand}" Style="{StaticResource SmallIconButtonStyle}" Width="20" Height="20" ToolTip="删除">
+                                                                <ui:SymbolIcon Symbol="Delete16" FontSize="11" />
+                                                            </Button>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
+
+                    <!-- Section 1: Xiaomi-Style Interactive Weekly Timetable Grid -->
+                    <ScrollViewer Visibility="{Binding IsCoursesSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <Grid Margin="0,0,0,10">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="课程表" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding CurrentSemesterWeekHint}" Style="{StaticResource TabularTextStyle}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                        </Border>
+                                    </StackPanel>
+                                    <TextBlock Text="只需录入一周课表，系统自动推算整个学期并跳过法定节假日。点击任意格子快速录入，点击课程块编辑或删除。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Compact Semester & Holiday Skip Bar -->
+                            <Border Style="{StaticResource StudioCardStyle}" Padding="14,12" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.5*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="72" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="学期名称" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,3" />
+                                            <ui:TextBox Text="{Binding EditSemesterName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="2026 秋季学期" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="开学周一 (yyyy-MM-dd)" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,3" />
+                                            <ui:TextBox Text="{Binding EditSemesterStartText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="2026-09-07" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="总周数" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,3" />
+                                            <ui:TextBox Text="{Binding EditSemesterTotalWeeksText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="18" />
+                                        </StackPanel>
+                                        <Button Grid.Column="6" VerticalAlignment="Bottom" Command="{Binding TogglePeriodEditorCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="34" Padding="10,0" Content="作息时间" />
+                                        <Button Grid.Column="8" VerticalAlignment="Bottom" Command="{Binding SaveSemesterSettingsCommand}" Content="保存设置" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="34" Padding="14,0" />
+                                    </Grid>
+                                    <CheckBox IsChecked="{Binding EditSkipLegalHolidays, Mode=TwoWay}" Content="法定节假日自动停课（节假日当天不显示课程）" FontSize="11.5" Margin="0,8,0,0" />
+
+                                    <Border Visibility="{Binding IsPeriodEditorOpen, Converter={StaticResource BoolToVis}}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Margin="0,10,0,0" Padding="0,10,0,0">
+                                        <StackPanel>
+                                            <ItemsControl ItemsSource="{Binding BigPeriodTimeRows}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate><UniformGrid Columns="3" /></ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:BigPeriodTimeRow}">
+                                                        <StackPanel Orientation="Horizontal" Margin="0,3,8,3">
+                                                            <TextBlock Text="{Binding Label}" Width="46" VerticalAlignment="Center" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <ui:TextBox Text="{Binding StartTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="66" FontSize="11" Padding="4,2" />
+                                                            <TextBlock Text="—" VerticalAlignment="Center" Margin="4,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                            <ui:TextBox Text="{Binding EndTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="66" FontSize="11" Padding="4,2" />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                                                <Button Command="{Binding SaveAllBigPeriodTimesCommand}" Content="保存作息时间" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="30" Padding="14,0" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Main Split: Left 7x6 Weekly Grid + Right Quick Editor -->
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="264" />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Left: Xiaomi-Style 1-Week Grid -->
+                                <Border Grid.Column="0" Style="{StaticResource StudioCardStyle}" Padding="10,10">
+                                    <StackPanel>
+                                        <!-- Inline Period-Time Quick Editor (appears when clicking any left period row) -->
+                                        <Border Visibility="{Binding IsEditingSlotTime, Converter={StaticResource BoolToVis}}"
+                                                Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="7"
+                                                Padding="10,7"
+                                                Margin="0,0,0,8">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding EditingSlotLabel, StringFormat='修改 {0} 时间：'}" FontSize="11.5" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                <ui:TextBox Text="{Binding EditingSlotStartTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="74" FontSize="11.5" Padding="6,2" PlaceholderText="08:00" />
+                                                <TextBlock Text="—" VerticalAlignment="Center" Margin="6,0" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <ui:TextBox Text="{Binding EditingSlotEndTime, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="74" FontSize="11.5" Padding="6,2" PlaceholderText="09:40" />
+                                                <Button Command="{Binding SaveEditingSlotTimeCommand}" Content="保存时间" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="28" Padding="12,0" Margin="10,0,6,0" />
+                                                <Button Command="{Binding CancelEditSlotTimeCommand}" Content="取消" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="28" Padding="10,0" />
+                                            </StackPanel>
+                                        </Border>
+
+                                        <!-- Column Headers -->
+                                        <Grid Margin="0,0,0,6">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="56" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="节次/时间" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            <UniformGrid Grid.Column="1" Columns="7">
+                                                <TextBlock Text="周一" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="周二" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="周三" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="周四" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="周五" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock Text="周六" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                <TextBlock Text="周日" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                            </UniformGrid>
+                                        </Grid>
+
+                                        <!-- 6 Slot Rows x 7 Day Cells -->
+                                        <ItemsControl ItemsSource="{Binding TimetableRows}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:TimetableSlotRow}">
+                                                    <Grid Margin="0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="56" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Button Grid.Column="0"
+                                                                Command="{Binding DataContext.BeginEditSlotTimeCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                CommandParameter="{Binding}"
+                                                                FocusVisualStyle="{x:Null}"
+                                                                Cursor="Hand"
+                                                                Margin="0,1.5,3,1.5"
+                                                                ToolTip="点击修改该大节上课/下课时间">
+                                                            <Button.Template>
+                                                                <ControlTemplate TargetType="Button">
+                                                                    <Border x:Name="SlotTimeBg"
+                                                                            CornerRadius="6"
+                                                                            BorderThickness="1"
+                                                                            BorderBrush="Transparent"
+                                                                            Background="Transparent"
+                                                                            Padding="2,4">
+                                                                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                                                            <TextBlock Text="{Binding PeriodLabel}" Style="{StaticResource TabularTextStyle}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFillColorSecondaryBrush}" HorizontalAlignment="Center" />
+                                                                            <TextBlock Text="{Binding StartTimeText}" Style="{StaticResource TabularTextStyle}" FontSize="9" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" Margin="0,1,0,0" />
+                                                                            <TextBlock Text="{Binding EndTimeText}" Style="{StaticResource TabularTextStyle}" FontSize="9" Foreground="{DynamicResource TextFillColorTertiaryBrush}" HorizontalAlignment="Center" />
+                                                                        </StackPanel>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                                            <Setter TargetName="SlotTimeBg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                                            <Setter TargetName="SlotTimeBg" Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                                                                        </Trigger>
+                                                                        <DataTrigger Binding="{Binding IsEditingTime}" Value="True">
+                                                                            <Setter TargetName="SlotTimeBg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                                            <Setter TargetName="SlotTimeBg" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                        </DataTrigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </Button.Template>
+                                                        </Button>
+
+                                                        <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                                                            <ItemsControl.ItemsPanel>
+                                                                <ItemsPanelTemplate><UniformGrid Columns="7" /></ItemsPanelTemplate>
+                                                            </ItemsControl.ItemsPanel>
+                                                            <ItemsControl.ItemTemplate>
+                                                                <DataTemplate DataType="{x:Type vm:TimetableCell}">
+                                                                    <Border x:Name="SlotBorder"
+                                                                            MinHeight="62"
+                                                                            Margin="1.5"
+                                                                            CornerRadius="6"
+                                                                            BorderThickness="1"
+                                                                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                                                            Padding="2">
+                                                                        <Grid>
+                                                                            <!-- Empty slot click target -->
+                                                                            <Button Command="{Binding DataContext.SelectTimetableSlotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                    CommandParameter="{Binding}"
+                                                                                    FocusVisualStyle="{x:Null}"
+                                                                                    Cursor="Hand"
+                                                                                    Background="Transparent"
+                                                                                    BorderThickness="0"
+                                                                                    HorizontalAlignment="Stretch"
+                                                                                    VerticalAlignment="Stretch"
+                                                                                    ToolTip="点击在此节次添加课程">
+                                                                                <Button.Template>
+                                                                                    <ControlTemplate TargetType="Button">
+                                                                                        <Border x:Name="EmptyHit" Background="Transparent" CornerRadius="4">
+                                                                                            <ui:SymbolIcon x:Name="PlusIcon" Symbol="Add16" FontSize="12" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Opacity="0" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                                                        </Border>
+                                                                                        <ControlTemplate.Triggers>
+                                                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                                                <Setter TargetName="EmptyHit" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                                                                <Setter TargetName="PlusIcon" Property="Opacity" Value="0.7" />
+                                                                                            </Trigger>
+                                                                                        </ControlTemplate.Triggers>
+                                                                                    </ControlTemplate>
+                                                                                </Button.Template>
+                                                                            </Button>
+
+                                                                            <!-- Occupied course tiles -->
+                                                                            <ItemsControl ItemsSource="{Binding Courses}" Visibility="{Binding HasCourses, Converter={StaticResource BoolToVis}}">
+                                                                                <ItemsControl.ItemTemplate>
+                                                                                    <DataTemplate DataType="{x:Type vm:StudioCourseRow}">
+                                                                                        <Button Command="{Binding DataContext.EditCourseCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                                                                CommandParameter="{Binding}"
+                                                                                                FocusVisualStyle="{x:Null}"
+                                                                                                Cursor="Hand"
+                                                                                                Margin="0,1"
+                                                                                                HorizontalAlignment="Stretch"
+                                                                                                HorizontalContentAlignment="Stretch"
+                                                                                                ToolTip="点击编辑或删除此课程">
+                                                                                            <Button.Template>
+                                                                                                <ControlTemplate TargetType="Button">
+                                                                                                    <Border Background="{Binding ColorBrush}" CornerRadius="5" Padding="4,4" MinHeight="52">
+                                                                                                        <StackPanel VerticalAlignment="Center">
+                                                                                                            <TextBlock Text="{Binding Name}" FontSize="10.5" FontWeight="SemiBold" Foreground="White" TextWrapping="Wrap" MaxHeight="28" TextTrimming="CharacterEllipsis" />
+                                                                                                            <TextBlock Text="{Binding Location}" Visibility="{Binding HasLocation, Converter={StaticResource BoolToVis}}" FontSize="9" Foreground="#E6FFFFFF" TextTrimming="CharacterEllipsis" Margin="0,1,0,0" />
+                                                                                                            <TextBlock Text="{Binding BadgeText}" Visibility="{Binding HasBadge, Converter={StaticResource BoolToVis}}" FontSize="8.5" Foreground="#D8FFFFFF" Margin="0,1,0,0" />
+                                                                                                        </StackPanel>
+                                                                                                    </Border>
+                                                                                                </ControlTemplate>
+                                                                                            </Button.Template>
+                                                                                        </Button>
+                                                                                    </DataTemplate>
+                                                                                </ItemsControl.ItemTemplate>
+                                                                            </ItemsControl>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <DataTemplate.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsSelectedSlot}" Value="True">
+                                                                            <Setter TargetName="SlotBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                            <Setter TargetName="SlotBorder" Property="BorderThickness" Value="1.5" />
+                                                                        </DataTrigger>
+                                                                    </DataTemplate.Triggers>
+                                                                </DataTemplate>
+                                                            </ItemsControl.ItemTemplate>
+                                                        </ItemsControl>
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Right: Xiaomi-Style Quick Add / Edit Card -->
+                                <Border Grid.Column="2" Style="{StaticResource StudioCardStyle}" Padding="14" VerticalAlignment="Top">
+                                    <StackPanel>
+                                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,0,12" HorizontalAlignment="Left">
+                                            <TextBlock Text="{Binding SelectedSlotHeaderText}" Style="{StaticResource TabularTextStyle}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                        </Border>
+
+                                        <TextBlock Text="课程名称" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ui:TextBox Text="{Binding EditCourseName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="例如：高等数学" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="上课教室（可选）" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ui:TextBox Text="{Binding EditCourseLocation, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="例如：教3-204" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="任课教师（可选）" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                                        <ui:TextBox Text="{Binding EditCourseTeacher, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="例如：张老师" Margin="0,0,0,10" />
+
+                                        <TextBlock Text="卡片色标" FontSize="10.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding CourseColorSwatches}" Margin="0,0,0,10">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:AccentSwatchItem}">
+                                                    <Button Command="{Binding DataContext.SelectCourseColorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                            CommandParameter="{Binding Hex}" FocusVisualStyle="{x:Null}" Margin="0,0,6,4" Cursor="Hand">
+                                                        <Button.Template>
+                                                            <ControlTemplate TargetType="Button">
+                                                                <Border x:Name="Ring" Width="22" Height="22" CornerRadius="11" BorderThickness="2" BorderBrush="Transparent" Padding="1">
+                                                                    <Ellipse Fill="{Binding Brush}" />
+                                                                </Border>
+                                                                <ControlTemplate.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                        <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                    </DataTrigger>
+                                                                </ControlTemplate.Triggers>
+                                                            </ControlTemplate>
+                                                        </Button.Template>
+                                                    </Button>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+
+                                        <TextBlock Text="{Binding CourseRepeatHintText}" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                        <!-- Expandable Advanced Overrides -->
+                                        <Button Command="{Binding ToggleCourseAdvancedCommand}" HorizontalAlignment="Left" Style="{StaticResource CompactPillButtonStyle}" Padding="4,0" Height="22" Margin="0,0,0,8" Content="高级：调整节次 / 周次 / 单双周 ▾" />
+                                        <StackPanel Visibility="{Binding IsCourseAdvancedOpen, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="开始节次" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseStartPeriodText, Mode=TwoWay}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="结束节次" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseEndPeriodText, Mode=TwoWay}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <Grid Margin="0,0,0,6">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="开始周" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseStartWeekText, Mode=TwoWay}" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="结束周" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseEndWeekText, Mode=TwoWay}" />
+                                                </StackPanel>
+                                            </Grid>
+                                            <TextBlock Text="单双周" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                            <ComboBox ItemsSource="{x:Static vm:StudioViewModel.CourseWeekTypeOptions}" SelectedItem="{Binding EditCourseWeekType, Mode=TwoWay}" Margin="0,0,0,6" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" /><ColumnDefinition Width="6" /><ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel Grid.Column="0">
+                                                    <TextBlock Text="自定义开始时间" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseCustomStartTime, Mode=TwoWay}" PlaceholderText="默认跟节次" />
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Text="自定义结束时间" FontSize="9.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,2" />
+                                                    <ui:TextBox Text="{Binding EditCourseCustomEndTime, Mode=TwoWay}" PlaceholderText="默认跟节次" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </StackPanel>
+
+                                        <TextBlock Text="{Binding CourseFeedbackText}" FontSize="10.5" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <Button Grid.Column="0" Command="{Binding SaveCourseEntryCommand}" Content="{Binding CourseSaveButtonText}" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="34" />
+                                            <Button Grid.Column="1" Visibility="{Binding IsEditingExistingCourse, Converter={StaticResource BoolToVis}}" Command="{Binding DeleteEditingCourseCommand}" Content="删除" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Foreground="#FFE05252" Height="34" Padding="12,0" Margin="8,0,0,0" />
+                                        </Grid>
+
+                                        <Button Visibility="{Binding IsEditingExistingCourse, Converter={StaticResource BoolToVis}}" Command="{Binding ClearCourseFormCommand}" Style="{StaticResource CompactPillButtonStyle}" Height="24" Margin="0,6,0,0" HorizontalAlignment="Center" Content="取消编辑并新建" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Section 2: Unified Countdowns, Count-ups, Anniversaries & Holidays -->
+                    <ScrollViewer Visibility="{Binding IsSpecialDatesSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="倒计时 &amp; 纪念日" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="集中管理考试倒计时、累计日、自定义纪念日与年度法定节假日，实时同步至桌面卡片。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+
+                            <!-- Unified Countdowns / Count-ups -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="倒计时与累计日" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="100" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox Grid.Column="0" Text="{Binding NewCountdownTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="名称，如：考研初试 / 大学入学" />
+                                        <ui:TextBox Grid.Column="2" Text="{Binding NewCountdownDateText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="2026-12-20" />
+                                        <ComboBox Grid.Column="4" ItemsSource="{x:Static vm:StudioViewModel.CountdownTypeOptions}" SelectedItem="{Binding NewCountdownType, Mode=TwoWay}" />
+                                        <Button Grid.Column="6" Command="{Binding AddCustomCountdownCommand}" Content="添加" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="34" Padding="14,0" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding CountdownFeedbackText}" FontSize="11" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,0,0,6" />
+                                    <TextBlock Text="暂无自定义倒计时或累计日" Visibility="{Binding IsCustomCountdownsEmpty, Converter={StaticResource BoolToVis}}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                    <ItemsControl ItemsSource="{Binding CustomCountdowns}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:StudioCountdownRow}">
+                                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,7">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="100" />
+                                                            <ColumnDefinition Width="90" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding TypeBadge}" FontSize="10.5" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="Medium" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding DateText}" Style="{StaticResource TabularTextStyle}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding StatusText}" Style="{StaticResource TabularTextStyle}" FontSize="11" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <StackPanel Grid.Column="4" Orientation="Horizontal">
+                                                            <Button Command="{Binding DataContext.TogglePinCountdownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}" Style="{StaticResource SmallIconButtonStyle}" Width="26" Height="26" ToolTip="置顶为桌面焦点倒计时">
+                                                                <ui:SymbolIcon Symbol="Pin20" FontSize="12" />
+                                                            </Button>
+                                                            <Button Command="{Binding DataContext.DeleteCustomCountdownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}" Style="{StaticResource SmallIconButtonStyle}" Width="26" Height="26" ToolTip="删除">
+                                                                <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Custom Special Dates -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="自定义纪念日与生日" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <Grid Margin="0,0,0,8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="64" />
+                                            <ColumnDefinition Width="6" />
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="96" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox Grid.Column="0" Text="{Binding NewSpecialTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="名称，如：生日 / 纪念日" />
+                                        <ui:TextBox Grid.Column="2" Text="{Binding NewSpecialMonthText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="月" />
+                                        <ui:TextBox Grid.Column="4" Text="{Binding NewSpecialDayText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="日" />
+                                        <ui:TextBox Grid.Column="6" Text="{Binding NewSpecialYearText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="年份" />
+                                        <ComboBox Grid.Column="8" ItemsSource="{x:Static vm:StudioViewModel.SpecialCategories}" SelectedItem="{Binding NewSpecialCategory, Mode=TwoWay}" />
+                                    </Grid>
+                                    <Grid Margin="0,0,0,8">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <CheckBox IsChecked="{Binding NewSpecialRepeatYearly, Mode=TwoWay}" Content="每年重复" Margin="0,0,14,0" />
+                                            <TextBlock Text="{Binding SpecialDateFeedbackText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                        <Button Command="{Binding AddSpecialDateCommand}" HorizontalAlignment="Right" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="30" Padding="14,0" Content="添加纪念日" />
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding SpecialDates}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:StudioSpecialDateRow}">
+                                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,7">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="100" />
+                                                            <ColumnDefinition Width="78" />
+                                                            <ColumnDefinition Width="78" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0" Background="{DynamicResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="6,1" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Category}" FontSize="10.5" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                        </Border>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="Medium" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding DateText}" Style="{StaticResource TabularTextStyle}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="3" Text="{Binding RepeatText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="4" Text="{Binding CountdownText}" Style="{StaticResource TabularTextStyle}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" VerticalAlignment="Center" />
+                                                        <Button Grid.Column="5" Command="{Binding DataContext.DeleteSpecialDateCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding Id}" Style="{StaticResource SmallIconButtonStyle}" Width="24" Height="24" ToolTip="删除">
+                                                            <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
+                                                        </Button>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Legal Holidays -->
+                            <Border Style="{StaticResource StudioCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,10">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding HolidayListYear, StringFormat='{}{0} 年法定节假日与调休'}" Style="{StaticResource TabularTextStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                            <Button Command="{Binding PrevHolidayYearCommand}" Style="{StaticResource SmallIconButtonStyle}" Margin="8,0,0,0"><ui:SymbolIcon Symbol="ChevronLeft16" FontSize="12" /></Button>
+                                            <Button Command="{Binding NextHolidayYearCommand}" Style="{StaticResource SmallIconButtonStyle}"><ui:SymbolIcon Symbol="ChevronRight16" FontSize="12" /></Button>
+                                        </StackPanel>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding HolidaySyncStatusText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                            <Button Command="{Binding SyncHolidaysOnlineCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Content="重新同步联网节假日" />
+                                        </StackPanel>
+                                    </Grid>
+                                    <ItemsControl ItemsSource="{Binding YearHolidays}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:StudioHolidayRow}">
+                                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,6">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="106" />
+                                                            <ColumnDefinition Width="68" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock Grid.Column="0" Text="{Binding DateText}" Style="{StaticResource TabularTextStyle}" FontSize="{StaticResource FontSizeMeta}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="1" Text="{Binding WeekdayText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                                                        <TextBlock Grid.Column="2" Text="{Binding Name}" VerticalAlignment="Center" />
+                                                        <Border Grid.Column="3" CornerRadius="4" Padding="7,1" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                                                            <TextBlock Text="{Binding TypeBadgeText}" FontSize="10.5" FontWeight="SemiBold">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Foreground" Value="#FFD97706" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsOffDay}" Value="True"><Setter Property="Foreground" Value="#FF2EA86A" /></DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </Border>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Section 3: Module Center -->
+                    <ScrollViewer Visibility="{Binding IsModulesSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="模块中心" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="自由选择桌面显示的功能与组件。关闭模块后不仅隐藏界面，还会停止对应后台定时器与网络请求（零资源浪费）。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+
+                            <!-- One-click presets -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="快捷场景预设" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                    <WrapPanel>
+                                        <Button Command="{Binding ApplyPresetMinimalCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,10,6" Content="极简日程党（概览 + 日程）" />
+                                        <Button Command="{Binding ApplyPresetStudentCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,10,6" Content="全能学生党（含课表 + 倒计时）" />
+                                        <Button Command="{Binding ApplyPresetDeveloperCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,10,6" Content="开发者 / 服务器（全部开启）" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding ModulePresetFeedback}" FontSize="11" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Desktop Tabs -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="桌面底部标签页模块" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <CheckBox IsChecked="{Binding EnableOverviewTab, Mode=TwoWay}" Content="概览页（天气、今日课程、重点待办、网络与节日聚合视图）" Margin="0,0,0,9" />
+                                    <CheckBox IsChecked="{Binding EnableScheduleTab, Mode=TwoWay}" Content="日程与 DDL（未来三周网格、细分提醒与原生 Toast 提醒）" Margin="0,0,0,9" />
+                                    <CheckBox IsChecked="{Binding EnableCoursesTab, Mode=TwoWay}" Content="课程表（单双周、节次时间、正在上课 / 下一节课实时提示）" Margin="0,0,0,9" />
+                                    <CheckBox IsChecked="{Binding EnableCountdownTab, Mode=TwoWay}" Content="倒计时与累计日（考试倒计时、累计日与纪念日每秒刷新）" Margin="0,0,0,9" />
+                                    <CheckBox IsChecked="{Binding EnableServerTab, Mode=TwoWay}" Content="Linux 服务器与网盘（进阶：SSH/SFTP 监控、外接硬盘与拖拽上传）" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Overview Widgets -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="概览页显示组件" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowWeather, Mode=TwoWay}" Content="实时天气与日期" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowCourses, Mode=TwoWay}" Content="今日课程卡片" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowTodayTasks, Mode=TwoWay}" Content="今日重点待办（最多 3 项，可直接勾选）" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowNetwork, Mode=TwoWay}" Content="当前网络环境与局域网 / 公网 IP（不需要可关闭以省去公网 IP 请求）" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowHolidays, Mode=TwoWay}" Content="近期节假日与纪念日" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.ShowCountUps, Mode=TwoWay}" Content="置顶累计日（最多 2 个）" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Reorder Overview Sections -->
+                            <Border Style="{StaticResource StudioCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="概览页组件显示顺序" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                    <ItemsControl ItemsSource="{Binding OverviewOrderItems}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:OverviewOrderItem}">
+                                                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}" Padding="4,8">
+                                                    <Grid>
+                                                        <StackPanel VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Title}" FontWeight="Medium" />
+                                                            <TextBlock Text="{Binding Description}" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                        </StackPanel>
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                            <Button Command="{Binding DataContext.MoveOverviewSectionUpCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource SmallIconButtonStyle}" Width="28" Height="28" ToolTip="上移">
+                                                                <ui:SymbolIcon Symbol="ChevronUp16" FontSize="13" />
+                                                            </Button>
+                                                            <Button Command="{Binding DataContext.MoveOverviewSectionDownCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource SmallIconButtonStyle}" Width="28" Height="28" ToolTip="下移">
+                                                                <ui:SymbolIcon Symbol="ChevronDown16" FontSize="13" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Section 4: Appearance & Desktop Card -->
+                    <ScrollViewer Visibility="{Binding IsAppearanceSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="外观与桌面卡片" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="自定义透明背景色调、通透度、强调色、卡片宽度、动画开关与天气位置，修改即时生效。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+
+                            <!-- Clean Translucent Theme Settings -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="透明卡片与主题" FontWeight="SemiBold" Margin="0,0,0,12" />
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="16" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="卡片色调" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox ItemsSource="{x:Static vm:StudioViewModel.GlassThemeOptions}" SelectedIndex="{Binding SelectedGlassThemeIndex, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="背景通透度" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,5" />
+                                            <ComboBox ItemsSource="{x:Static vm:StudioViewModel.GlassDensityOptions}" SelectedIndex="{Binding SelectedGlassDensityIndex, Mode=TwoWay}" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="主题强调色" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,7" />
+                                    <ItemsControl ItemsSource="{Binding AccentSwatches}" Margin="0,0,0,14">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:AccentSwatchItem}">
+                                                <Button Command="{Binding DataContext.SelectAccentColorCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                        CommandParameter="{Binding Hex}" Margin="0,0,10,6" Cursor="Hand" ToolTip="{Binding Name}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <Border CornerRadius="14" Padding="3" BorderThickness="2">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="BorderBrush" Value="Transparent" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                                <Setter Property="BorderBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <Ellipse Width="18" Height="18" Fill="{Binding Brush}" />
+                                                                    <TextBlock Text="{Binding Name}" FontSize="11" VerticalAlignment="Center" Margin="6,0,6,0" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                </StackPanel>
+                                                            </Border>
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="48" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="卡片宽度" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <Slider Grid.Column="1" Minimum="340" Maximum="420" TickFrequency="4" IsSnapToTickEnabled="True" Value="{Binding CardWidth, Mode=TwoWay}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding CardWidth, StringFormat='{}{0:0} px'}" Style="{StaticResource TabularTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                    </Grid>
+
+                                    <CheckBox IsChecked="{Binding EnableAnimations, Mode=TwoWay}" Content="启用流畅过渡动画（切换标签滑动、顶/底栏自动收放与按钮微缩反馈）" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Desktop Card Behavior -->
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="卡片行为与层级" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <CheckBox IsChecked="{Binding ShowDesktopCard, Mode=TwoWay}" Content="显示桌面透明卡片" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding MainVm.IsPinned, Mode=TwoWay}" Content="始终置顶悬浮（关闭时吸附桌面底层，不受 Win+D / 四指下滑影响）" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding WidgetVm.IsLocked, Mode=TwoWay}" Content="锁定卡片拖拽位置" Margin="0,0,0,10" />
+                                    <Button Command="{Binding ResetDesktopCardPositionCommand}" HorizontalAlignment="Left" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="30" Padding="12,0" Content="重置卡片位置到右上角" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Weather City -->
+                            <Border Style="{StaticResource StudioCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="天气位置" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="留空时自动根据公网 IP 定位；开启代理后建议固定输入所在城市或区县（如：佛山顺德区、北京海淀区）。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,10" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <ui:TextBox Grid.Column="0" Text="{Binding WidgetVm.WeatherCityInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="输入城市或区县..." />
+                                        <Button Grid.Column="1" Command="{Binding ApplyWeatherCityCommand}" Content="应用城市" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="32" Padding="14,0" Margin="8,0,0,0" />
+                                        <Button Grid.Column="2" Command="{Binding ResetWeatherCityToAutoCommand}" Content="自动 IP 定位" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="12,0" Margin="8,0,0,0" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding WidgetVm.WeatherCityStatusText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Section 5: Server & SFTP (visible only when Server module enabled) -->
+                    <ScrollViewer Visibility="{Binding IsServerSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="服务器与网盘配置" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="通过 SSH / SFTP 直连 Linux 服务器或 NAS 外接硬盘。密码与私钥口令均使用 Windows DPAPI 本机加密存储。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+
+                            <Border Style="{StaticResource StudioCardStyle}">
+                                <StackPanel>
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1.2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="2*" />
+                                            <ColumnDefinition Width="10" />
+                                            <ColumnDefinition Width="84" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="备注名称" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <ui:TextBox Text="{Binding ServerVm.EditAlias, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="实验室服务器" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="主机地址 / 域名" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <ui:TextBox Text="{Binding ServerVm.EditHost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="example.com 或 IP" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="4">
+                                            <TextBlock Text="端口" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <ui:TextBox Text="{Binding ServerVm.EditPortText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="22" />
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="1*" />
+                                            <ColumnDefinition Width="14" />
+                                            <ColumnDefinition Width="1.2*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="SSH 用户名" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <ui:TextBox Text="{Binding ServerVm.EditUsername, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="root" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Bottom">
+                                            <TextBlock Text="认证方式" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,6" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <RadioButton GroupName="StudioServerAuth" IsChecked="{Binding ServerVm.IsPrivateKeyAuth, Mode=TwoWay}" Content="SSH 私钥" Margin="0,0,16,0" />
+                                                <RadioButton GroupName="StudioServerAuth" IsChecked="{Binding ServerVm.IsPasswordAuth, Mode=TwoWay}" Content="密码登录" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <StackPanel Visibility="{Binding ServerVm.IsPrivateKeyAuth, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                        <TextBlock Text="私钥文件路径" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="8" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <ui:TextBox Grid.Column="0" Text="{Binding ServerVm.EditPrivateKeyPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="C:\Users\...\.ssh\id_ed25519" />
+                                            <Button Grid.Column="2" Command="{Binding ServerVm.BrowsePrivateKeyCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="34" Padding="12,0" Content="浏览..." />
+                                        </Grid>
+                                        <TextBlock Text="私钥口令（如无口令留空；留空将保留已保存口令）" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                        <PasswordBox x:Name="StudioServerPassphraseBox" />
+                                    </StackPanel>
+
+                                    <StackPanel Visibility="{Binding ServerVm.IsPasswordAuth, Converter={StaticResource BoolToVis}}" Margin="0,0,0,10">
+                                        <TextBlock Text="SSH 登录密码（留空将保留已保存密码）" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                        <PasswordBox x:Name="StudioServerPasswordBox" />
+                                    </StackPanel>
+
+                                    <Grid Margin="0,0,0,12">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="默认远程路径（留空自动定位外接硬盘）" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <ui:TextBox Text="{Binding ServerVm.EditRemotePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="/mnt/usb" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="默认本地下载目录" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,4" />
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="6" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:TextBox Grid.Column="0" Text="{Binding ServerVm.EditLocalDownloadPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                                <Button Grid.Column="2" Command="{Binding ServerVm.BrowseDownloadFolderCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="34" Padding="10,0" Content="选择" />
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="{Binding ServerVm.ConfigStatusMessage}" Visibility="{Binding ServerVm.HasConfigStatusMessage, Converter={StaticResource BoolToVis}}" FontSize="11.5" Margin="0,0,0,10" TextWrapping="Wrap">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding ServerVm.IsConfigStatusError}" Value="True"><Setter Property="Foreground" Value="#FFFF6B6B" /></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Click="OnStudioServerTestClicked" IsEnabled="{Binding ServerVm.CanTestConnection}" Content="{Binding ServerVm.TestButtonText}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,8,0" />
+                                        <Button Click="OnStudioServerSaveClicked" Content="保存并连接" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="32" Padding="16,0" Margin="0,0,8,0" />
+                                        <Button Command="{Binding ServerVm.DisconnectCommand}" Content="断开" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="12,0" Margin="0,0,8,0" />
+                                        <Button Command="{Binding ServerVm.ClearServerConfigCommand}" Content="清除配置" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="12,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Section 6: System, Backup & Open-Source Info -->
+                    <ScrollViewer Visibility="{Binding IsSettingsSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
+                        <StackPanel Margin="0,0,8,0">
+                            <TextBlock Text="系统与数据" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="全局快捷键、开机自启、JSON 一键备份恢复与隐私说明。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="唤起 / 退回桌面卡片全局快捷键" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <ItemsControl ItemsSource="{x:Static vm:StudioViewModel.HotkeyPresets}">
+                                        <ItemsControl.ItemsPanel>
+                                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                        </ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Button Command="{Binding DataContext.SelectHotkeyCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Content="{Binding}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="30" Padding="12,0" Margin="0,0,8,6" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{Binding MainVm.ToggleHotkeyText, StringFormat='当前生效：{0}'}" Style="{StaticResource TabularTextStyle}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,4,0,0" />
+                                    <TextBlock Text="{Binding HotkeyFeedbackText}" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource StudioCardStyle}" Margin="0,0,0,14">
+                                <StackPanel>
+                                    <TextBlock Text="启动与数据备份" FontWeight="SemiBold" Margin="0,0,0,10" />
+                                    <CheckBox IsChecked="{Binding MainVm.IsStartupEnabled, Mode=OneWay}" Command="{Binding ToggleStartupCommand}" CommandParameter="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Content="Windows 开机自动启动 MicaDesk" Margin="0,0,0,12" />
+                                    <WrapPanel>
+                                        <Button Command="{Binding ExportBackupCommand}" Style="{StaticResource CompactPillButtonStyle}" Background="{DynamicResource SystemAccentColorPrimaryBrush}" Foreground="White" Height="32" Padding="14,0" Margin="0,0,10,6" Content="导出备份 (JSON)" />
+                                        <Button Command="{Binding ImportBackupCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,10,6" Content="导入恢复备份" />
+                                        <Button Command="{Binding OpenDataDirectoryCommand}" Style="{StaticResource CompactPillButtonStyle}" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" Height="32" Padding="14,0" Margin="0,0,10,6" Content="打开数据目录 (%AppData%\MicaDesk)" />
+                                    </WrapPanel>
+                                    <TextBlock Text="{Binding BackupFeedbackText}" FontSize="11" Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource StudioCardStyle}">
+                                <StackPanel>
+                                    <TextBlock Text="关于与开源隐私说明" FontWeight="SemiBold" Margin="0,0,0,6" />
+                                    <TextBlock Text="MicaDesk 3.0.0 — 面向学生的轻量模块化 Windows 11 桌面工作台（MIT License）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="原生 WPF / .NET 8 · 零 WebView2 常驻 · DPAPI 凭据加密 · 关闭模块即停止对应联网与定时任务" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
+                                    <TextBlock Text="外部接口仅用于按需开启的组件：Open-Meteo（天气与城市搜索）、公网 IP 查询服务、timor.tech / holiday-cn（法定节假日）。JSON 备份默认不包含 server.json 中的 SSH 凭据。" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

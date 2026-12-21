@@ -1,0 +1,1138 @@
+<UserControl x:Class="MicaDesk.Views.ServerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:MicaDesk.ViewModels"
+             xmlns:models="clr-namespace:MicaDesk.Models"
+             FontFamily="{StaticResource MicaDeskFontFamily}"
+             FontSize="{StaticResource FontSizeBody}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Minimal flat 3px progress bar -->
+        <Style x:Key="ThinMetricProgressBarStyle" TargetType="ProgressBar">
+            <Setter Property="Height" Value="3" />
+            <Setter Property="Minimum" Value="0" />
+            <Setter Property="Maximum" Value="100" />
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ProgressBar">
+                        <Grid SnapsToDevicePixels="True">
+                            <Border x:Name="PART_Track"
+                                    CornerRadius="1.5"
+                                    Background="{TemplateBinding Background}" />
+                            <Border x:Name="PART_Indicator"
+                                    HorizontalAlignment="Left"
+                                    CornerRadius="1.5"
+                                    Background="{TemplateBinding Foreground}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean inline form TextBox -->
+        <Style x:Key="InlineFormTextBoxStyle" TargetType="TextBox">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontFamily" Value="{StaticResource MicaDeskFontFamily}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Clean inline PasswordBox -->
+        <Style x:Key="InlineFormPasswordBoxStyle" TargetType="PasswordBox">
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontFamily" Value="{StaticResource MicaDeskFontFamily}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="CaretBrush" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="PasswordBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
+                            <ScrollViewer x:Name="PART_ContentHost"
+                                          Focusable="False"
+                                          HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Hidden"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Accent primary button -->
+        <Style x:Key="AccentPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="FontFamily" Value="{StaticResource MicaDeskFontFamily}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.9" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.45" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Secondary outline button -->
+        <Style x:Key="SecondaryOutlineButtonStyle" TargetType="Button">
+            <Setter Property="Height" Value="30" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="FontFamily" Value="{StaticResource MicaDeskFontFamily}" />
+            <Setter Property="FontSize" Value="{StaticResource FontSizeBody}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="12,10,12,8">
+        <!-- ================================================================ -->
+        <!-- Mode 1: Main Monitor + SFTP File Browser                         -->
+        <!-- ================================================================ -->
+        <Grid Visibility="{Binding IsMainBrowserVisible, Converter={StaticResource BoolToVis}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- D.1 Top: Collapsible Server Metrics Panel -->
+            <Border Grid.Row="0"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="10,8"
+                    Margin="0,0,0,8">
+                <StackPanel>
+                    <!-- Header Line -->
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7"
+                                     Height="7"
+                                     Margin="0,0,7,0"
+                                     VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#888888" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
+                                                <Setter Property="Fill" Value="#3FB950" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsOfflineError}" Value="True">
+                                                <Setter Property="Fill" Value="#F85149" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsConnecting}" Value="True">
+                                                <Setter Property="Fill" Value="#9A9A9A" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+
+                            <TextBlock Text="{Binding ServerAliasDisplay}"
+                                       FontSize="{StaticResource FontSizeSection}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="112"
+                                       VerticalAlignment="Center" />
+
+                            <TextBlock Text="{Binding LatencyText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Margin="6,0,0,0"
+                                       VerticalAlignment="Center" />
+
+                            <TextBlock Text="{Binding UptimeText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       Margin="6,0,0,0"
+                                       TextTrimming="CharacterEllipsis"
+                                       MaxWidth="88"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding RefreshAllCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="手动刷新状态与目录">
+                                <ui:SymbolIcon Symbol="ArrowSync16" FontSize="12" />
+                            </Button>
+                            <Button Command="{Binding OpenConfigCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    Margin="1,0"
+                                    ToolTip="服务器连接设置">
+                                <ui:SymbolIcon Symbol="Settings16" FontSize="12" />
+                            </Button>
+                            <Button Command="{Binding ToggleMonitorCollapsedCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="折叠 / 展开运行状态">
+                                <ui:SymbolIcon FontSize="12">
+                                    <ui:SymbolIcon.Style>
+                                        <Style TargetType="ui:SymbolIcon">
+                                            <Setter Property="Symbol" Value="ChevronUp16" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsMonitorCollapsed}" Value="True">
+                                                    <Setter Property="Symbol" Value="ChevronDown16" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ui:SymbolIcon.Style>
+                                </ui:SymbolIcon>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Connection Error Banner (if disconnected) -->
+                    <TextBlock Text="{Binding ConnectionErrorBanner}"
+                               Visibility="{Binding HasConnectionError, Converter={StaticResource BoolToVis}}"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               Foreground="#E5534B"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding ConnectionErrorBanner}"
+                               Margin="0,5,0,0" />
+
+                    <!-- Collapsible Metrics Body -->
+                    <StackPanel Margin="0,8,0,0">
+                        <StackPanel.Style>
+                            <Style TargetType="StackPanel">
+                                <Setter Property="Visibility" Value="Visible" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMonitorCollapsed}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+
+                        <!-- 3 Equal-Width Compact Metric Cards -->
+                        <UniformGrid Columns="3" Rows="1">
+                            <!-- CPU -->
+                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="6"
+                                    Padding="8,6"
+                                    Margin="0,0,4,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="CPU"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{Binding CpuCoresText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding CpuPercentText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="{StaticResource FontSizeSection}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                               Margin="0,2,0,5" />
+                                    <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}"
+                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Memory -->
+                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="6"
+                                    Padding="8,6"
+                                    Margin="2,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="内存"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{Binding MemPercentText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding MemDetailText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="{StaticResource FontSizeBody}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="0,3,0,5" />
+                                    <ProgressBar Value="{Binding MemPercent, Mode=OneWay}"
+                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- External Drive / Disk -->
+                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="6"
+                                    Padding="8,6"
+                                    Margin="4,0,0,0">
+                                <StackPanel>
+                                    <Grid>
+                                        <TextBlock Text="{Binding DiskCardTitle}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <TextBlock Text="{Binding DiskPercentText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   HorizontalAlignment="Right" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding DiskDetailText}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="{StaticResource FontSizeBody}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               Margin="0,3,0,5" />
+                                    <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}"
+                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
+
+                        <!-- Load Avg + Network Speed Row -->
+                        <Grid Margin="2,7,2,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0"
+                                       Text="{Binding LoadText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding NetSpeedText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Right" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- D.3 Middle: External-Drive Personal Cloud Disk -->
+            <Border Grid.Row="1"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="8,6,8,6">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Cloud Disk Address Bar: 个人网盘 > 子目录 + Action Icons -->
+                    <Grid Grid.Row="0" Margin="0,0,0,5">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- Clickable Breadcrumbs -->
+                        <ScrollViewer Grid.Column="0"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,4,0">
+                            <ItemsControl ItemsSource="{Binding Breadcrumbs}"
+                                          VerticalAlignment="Center"
+                                          ToolTip="{Binding CurrentRemotePath}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:BreadcrumbSegment}">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Command="{Binding DataContext.NavigateToBreadcrumbCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource CompactPillButtonStyle}"
+                                                    Height="22"
+                                                    Padding="4,0">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:SymbolIcon Symbol="Cloud20"
+                                                                   FontSize="12"
+                                                                   Margin="0,0,4,0"
+                                                                   Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                                   Visibility="{Binding IsCloudRoot, Converter={StaticResource BoolToVis}}" />
+                                                    <TextBlock Text="{Binding Label}"
+                                                               FontSize="{StaticResource FontSizeMeta}"
+                                                               MaxWidth="96"
+                                                               TextTrimming="CharacterEllipsis">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                            <ui:SymbolIcon Symbol="ChevronRight12"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,1,0">
+                                                <ui:SymbolIcon.Style>
+                                                    <Style TargetType="ui:SymbolIcon">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsLast}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ui:SymbolIcon.Style>
+                                            </ui:SymbolIcon>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <!-- Action Buttons: Parent / New Folder / Refresh / Upload -->
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Command="{Binding GoParentDirectoryCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="返回上级目录">
+                                <ui:SymbolIcon Symbol="ArrowUp16" FontSize="12" />
+                            </Button>
+                            <Button Command="{Binding ToggleNewFolderBarCommand}"
+                                    Click="OnToggleNewFolderClicked"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="新建文件夹">
+                                <ui:SymbolIcon Symbol="FolderAdd16" FontSize="12" />
+                            </Button>
+                            <Button Command="{Binding RefreshDirectoryCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="刷新网盘">
+                                <ui:SymbolIcon Symbol="ArrowSync16" FontSize="12" />
+                            </Button>
+                            <Button Command="{Binding PickAndUploadFilesCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="选择本地文件上传">
+                                <ui:SymbolIcon Symbol="ArrowUpload16"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- External Drive Capacity Micro-Bar + Optional Multi-Drive Switcher -->
+                    <StackPanel Grid.Row="1"
+                                Visibility="{Binding HasExternalDrives, Converter={StaticResource BoolToVis}}"
+                                Margin="2,0,2,6">
+                        <Grid Margin="0,0,0,3">
+                            <TextBlock Text="{Binding CurrentDriveSummaryText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="10.5"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <ProgressBar Value="{Binding CurrentDriveUsagePercent, Mode=OneWay}"
+                                     Style="{StaticResource ThinMetricProgressBarStyle}"
+                                     Height="2.5" />
+
+                        <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Disabled"
+                                      Visibility="{Binding HasMultipleDrives, Converter={StaticResource BoolToVis}}"
+                                      Margin="0,5,0,0">
+                            <ItemsControl ItemsSource="{Binding RemoteDrives}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type models:RemoteDriveItem}">
+                                        <Button Command="{Binding DataContext.OpenDriveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip="{Binding MountPoint}"
+                                                Margin="0,0,4,0"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                BorderThickness="0">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="DrivePill"
+                                                            CornerRadius="5"
+                                                            Padding="6,2.5"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                            BorderBrush="Transparent"
+                                                            BorderThickness="1">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <ui:SymbolIcon x:Name="DriveIcon"
+                                                                           Symbol="HardDrive16"
+                                                                           FontSize="11"
+                                                                           Margin="0,0,4,0"
+                                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <TextBlock x:Name="DriveName"
+                                                                       Text="{Binding DisplayName}"
+                                                                       FontSize="{StaticResource FontSizeMeta}"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="DriveName" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding IsActiveDrive}" Value="True">
+                                                            <Setter TargetName="DrivePill" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                            <Setter TargetName="DriveIcon" Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                            <Setter TargetName="DriveName" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                            <Setter TargetName="DriveName" Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
+
+                    <!-- Lightweight Search Filter Bar inside current directory -->
+                    <Border Grid.Row="2"
+                            Visibility="{Binding HasExternalDrives, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            CornerRadius="5"
+                            Height="25"
+                            Padding="7,0"
+                            Margin="0,0,0,5">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ui:SymbolIcon Grid.Column="0"
+                                           Symbol="Search16"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,5,0" />
+                            <TextBlock Grid.Column="1"
+                                       Text="筛选当前目录..."
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       VerticalAlignment="Center"
+                                       IsHitTestVisible="False">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text.Length, ElementName=DirectorySearchBox}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <TextBox x:Name="DirectorySearchBox"
+                                     Grid.Column="1"
+                                     Text="{Binding SearchQuery, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontSize="{StaticResource FontSizeMeta}"
+                                     Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                     CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                     VerticalContentAlignment="Center">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="TextBox">
+                                                    <ScrollViewer x:Name="PART_ContentHost"
+                                                                  Focusable="False"
+                                                                  HorizontalScrollBarVisibility="Hidden"
+                                                                  VerticalScrollBarVisibility="Hidden"
+                                                                  VerticalAlignment="Center" />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Inline New Folder Input Bar (zero modal InputBox) -->
+                    <Border Grid.Row="3"
+                            Visibility="{Binding IsCreatingFolder, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                            CornerRadius="6"
+                            Padding="6,4"
+                            Margin="0,0,0,6">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="NewFolderTextBox"
+                                     Grid.Column="0"
+                                     Text="{Binding NewFolderName, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource InlineFormTextBoxStyle}"
+                                     Height="24"
+                                     FontSize="{StaticResource FontSizeMeta}"
+                                     KeyDown="OnNewFolderKeyDown" />
+                            <Button Grid.Column="1"
+                                    Margin="4,0,0,0"
+                                    Command="{Binding ConfirmCreateFolderCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="创建 (Enter)">
+                                <ui:SymbolIcon Symbol="Checkmark16"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </Button>
+                            <Button Grid.Column="2"
+                                    Command="{Binding CancelNewFolderCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    ToolTip="取消 (Esc)">
+                                <ui:SymbolIcon Symbol="Dismiss16" FontSize="11" />
+                            </Button>
+                        </Grid>
+                    </Border>
+
+                    <!-- Inline Notice Banner -->
+                    <TextBlock Grid.Row="4"
+                               Text="{Binding InlineNoticeText}"
+                               Visibility="{Binding HasInlineNotice, Converter={StaticResource BoolToVis}}"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Margin="4,0,4,5" />
+
+                    <!-- Clean Cloud File List -->
+                    <ScrollViewer Grid.Row="5"
+                                  Style="{StaticResource ThinScrollViewerStyle}"
+                                  Padding="0,0,5,0">
+                        <Grid>
+                            <TextBlock Text="正在加载网盘..."
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       Margin="0,24,0,0">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsLoadingDirectory}" Value="True" />
+                                                    <Condition Binding="{Binding IsEmptyDirectory}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <TextBlock Text="{Binding EmptyDirectoryText}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Top"
+                                       Margin="12,24,12,0"
+                                       TextAlignment="Center"
+                                       TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsEmptyDirectory}" Value="True" />
+                                                    <Condition Binding="{Binding IsLoadingDirectory}" Value="False" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </MultiDataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+
+                            <ItemsControl ItemsSource="{Binding RemoteFiles}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type models:RemoteFileItem}">
+                                        <Border x:Name="FileRow"
+                                                CornerRadius="6"
+                                                Background="Transparent"
+                                                Padding="6,5"
+                                                Margin="0,1"
+                                                MouseLeftButtonDown="OnFileRowMouseLeftButtonDown"
+                                                ToolTip="{Binding FullPath}"
+                                                SnapsToDevicePixels="True">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+
+                                                <!-- File Type Specific Icon -->
+                                                <ui:SymbolIcon Grid.Column="0"
+                                                               FontSize="15"
+                                                               Margin="0,0,8,0"
+                                                               VerticalAlignment="Center">
+                                                    <ui:SymbolIcon.Style>
+                                                        <Style TargetType="ui:SymbolIcon">
+                                                            <Setter Property="Symbol" Value="Document20" />
+                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="Folder20">
+                                                                    <Setter Property="Symbol" Value="Folder20" />
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="Image20">
+                                                                    <Setter Property="Symbol" Value="Image20" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="Video20">
+                                                                    <Setter Property="Symbol" Value="Video20" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="MusicNote120">
+                                                                    <Setter Property="Symbol" Value="MusicNote120" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="DocumentPdf20">
+                                                                    <Setter Property="Symbol" Value="DocumentPdf20" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="Code20">
+                                                                    <Setter Property="Symbol" Value="Code20" />
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IconSymbolName}" Value="DocumentText20">
+                                                                    <Setter Property="Symbol" Value="DocumentText20" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </ui:SymbolIcon.Style>
+                                                </ui:SymbolIcon>
+
+                                                <!-- Name & Timestamp -->
+                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,6,0">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="{StaticResource FontSizeBody}"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <StackPanel Orientation="Horizontal" Margin="0,1,0,0">
+                                                        <TextBlock Text="{Binding DisplayModified}"
+                                                                   Style="{StaticResource TabularTextStyle}"
+                                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                        <TextBlock Text="{Binding DisplaySize}"
+                                                                   Style="{StaticResource TabularTextStyle}"
+                                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                   Margin="8,0,0,0" />
+                                                    </StackPanel>
+                                                </StackPanel>
+
+                                                <!-- Hover Actions: Preview (files) + Download (files) + Inline 2-click Delete -->
+                                                <StackPanel x:Name="RowActions"
+                                                            Grid.Column="3"
+                                                            Orientation="Horizontal"
+                                                            VerticalAlignment="Center"
+                                                            Visibility="Collapsed">
+                                                    <Button Command="{Binding DataContext.PreviewItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip="在左侧预览文件内容">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                                                <Setter Property="Width" Value="22" />
+                                                                <Setter Property="Height" Value="22" />
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <ui:SymbolIcon Symbol="Eye16" FontSize="12" />
+                                                    </Button>
+
+                                                    <Button Command="{Binding DataContext.DownloadItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip="下载到本地目录">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                                                <Setter Property="Width" Value="22" />
+                                                                <Setter Property="Height" Value="22" />
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsDirectory}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <ui:SymbolIcon Symbol="ArrowDownload16" FontSize="12" />
+                                                    </Button>
+
+                                                    <!-- Normal Delete Icon -->
+                                                    <Button Command="{Binding DataContext.RequestDeleteItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip="删除（点击后需二次确认）">
+                                                        <Button.Style>
+                                                            <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                                                <Setter Property="Width" Value="22" />
+                                                                <Setter Property="Height" Value="22" />
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsConfirmingDelete}" Value="True">
+                                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </Button.Style>
+                                                        <ui:SymbolIcon Symbol="Delete16" FontSize="12" />
+                                                    </Button>
+                                                </StackPanel>
+
+                                                <!-- Inline Confirm Delete Pill -->
+                                                <Button Grid.Column="2"
+                                                        Command="{Binding DataContext.RequestDeleteItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                        CommandParameter="{Binding}"
+                                                        Visibility="{Binding IsConfirmingDelete, Converter={StaticResource BoolToVis}}"
+                                                        Content="确认删除"
+                                                        Style="{StaticResource CompactPillButtonStyle}"
+                                                        Height="22"
+                                                        Padding="6,0"
+                                                        Foreground="#E5534B"
+                                                        BorderBrush="#66E5534B"
+                                                        ToolTip="再次点击确认永久删除" />
+                                            </Grid>
+                                        </Border>
+                                        <DataTemplate.Triggers>
+                                            <Trigger SourceName="FileRow" Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="FileRow" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                <Setter TargetName="RowActions" Property="Visibility" Value="Visible" />
+                                            </Trigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ================================================================ -->
+        <!-- Mode 2: D.2 Inline Server Connection Configuration Panel         -->
+        <!-- ================================================================ -->
+        <Border Visibility="{Binding IsConfigMode, Converter={StaticResource BoolToVis}}"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="8"
+                Padding="12,10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Config Header -->
+                <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0"
+                            Command="{Binding CancelConfigCommand}"
+                            Visibility="{Binding CanCancelConfig, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource SmallIconButtonStyle}"
+                            Margin="0,0,6,0"
+                            ToolTip="返回服务器面板">
+                        <ui:SymbolIcon Symbol="ArrowLeft16" FontSize="13" />
+                    </Button>
+                    <TextBlock Grid.Column="1"
+                               Text="Linux 服务器连接设置"
+                               FontSize="{StaticResource FontSizeSection}"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                </Grid>
+
+                <!-- Scrollable Config Fields -->
+                <ScrollViewer Grid.Row="1"
+                              Style="{StaticResource ThinScrollViewerStyle}"
+                              Padding="0,0,6,0">
+                    <StackPanel>
+                        <!-- Alias -->
+                        <TextBlock Text="主机别名" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                        <TextBox Text="{Binding EditAlias, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" Margin="0,0,0,8" />
+
+                        <!-- Host + Port -->
+                        <Grid Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="8" />
+                                <ColumnDefinition Width="78" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="服务器地址（FRP 域名 / IP）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditHost, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Text="SSH 端口" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                                <TextBox Text="{Binding EditPortText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" />
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- Username -->
+                        <TextBlock Text="用户名" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                        <TextBox Text="{Binding EditUsername, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" Margin="0,0,0,8" />
+
+                        <!-- Auth Type Segmented Toggle -->
+                        <TextBlock Text="认证方式（凭证经 Windows DPAPI 加密保存）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,4" />
+                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="2"
+                                Margin="0,0,0,8">
+                            <UniformGrid Columns="2" Rows="1">
+                                <RadioButton GroupName="ServerAuthType"
+                                             Content="SSH 私钥"
+                                             IsChecked="{Binding IsPrivateKeyAuth, Mode=TwoWay}"
+                                             Style="{StaticResource SegmentedTabRadioStyle}"
+                                             Padding="6,4" />
+                                <RadioButton GroupName="ServerAuthType"
+                                             Content="密码登录"
+                                             IsChecked="{Binding IsPasswordAuth, Mode=TwoWay}"
+                                             Style="{StaticResource SegmentedTabRadioStyle}"
+                                             Padding="6,4" />
+                            </UniformGrid>
+                        </Border>
+
+                        <!-- Private Key Auth Fields -->
+                        <StackPanel Visibility="{Binding IsPrivateKeyAuth, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
+                            <TextBlock Text="私钥文件路径（.pem / id_ed25519 / id_rsa）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                            <Grid Margin="0,0,0,8">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="6" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0" Text="{Binding EditPrivateKeyPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" />
+                                <Button Grid.Column="2"
+                                        Command="{Binding BrowsePrivateKeyCommand}"
+                                        Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                        Height="28"
+                                        Width="32"
+                                        Padding="0"
+                                        ToolTip="选择私钥文件">
+                                    <ui:SymbolIcon Symbol="FolderOpen16" FontSize="13" />
+                                </Button>
+                            </Grid>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                <TextBlock Text="私钥口令（无口令可留空）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text=" · 已加密保存"
+                                           Visibility="{Binding HasSavedPassphrase, Converter={StaticResource BoolToVis}}"
+                                           FontSize="{StaticResource FontSizeMeta}"
+                                           Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </StackPanel>
+                            <PasswordBox x:Name="PassphraseInputBox" Style="{StaticResource InlineFormPasswordBoxStyle}" />
+                        </StackPanel>
+
+                        <!-- Password Auth Field -->
+                        <StackPanel Visibility="{Binding IsPasswordAuth, Converter={StaticResource BoolToVis}}" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,3">
+                                <TextBlock Text="SSH 登录密码" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                <TextBlock Text=" · 已加密保存（留空不变）"
+                                           Visibility="{Binding HasSavedPassword, Converter={StaticResource BoolToVis}}"
+                                           FontSize="{StaticResource FontSizeMeta}"
+                                           Foreground="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                            </StackPanel>
+                            <PasswordBox x:Name="PasswordInputBox" Style="{StaticResource InlineFormPasswordBoxStyle}" />
+                        </StackPanel>
+
+                        <!-- Remote Default Path -->
+                        <TextBlock Text="远程默认起始目录（留空则自动进入外接硬盘）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                        <TextBox Text="{Binding EditRemotePath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" Margin="0,0,0,8" />
+
+                        <!-- Local Download Path -->
+                        <TextBlock Text="本地默认下载目录" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" Margin="0,0,0,3" />
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="6" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding EditLocalDownloadPath, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource InlineFormTextBoxStyle}" />
+                            <Button Grid.Column="2"
+                                    Command="{Binding BrowseDownloadFolderCommand}"
+                                    Style="{StaticResource SecondaryOutlineButtonStyle}"
+                                    Height="28"
+                                    Width="32"
+                                    Padding="0"
+                                    ToolTip="选择本地下载目录">
+                                <ui:SymbolIcon Symbol="FolderOpen16" FontSize="13" />
+                            </Button>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- Always-Visible Status Banner + Action Buttons Footer -->
+                <StackPanel Grid.Row="2" Margin="0,8,0,0">
+                    <TextBlock Text="{Binding ConfigStatusMessage}"
+                               Visibility="{Binding HasConfigStatusMessage, Converter={StaticResource BoolToVis}}"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               TextWrapping="Wrap"
+                               Margin="2,0,2,8">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsConfigStatusError}" Value="True">
+                                        <Setter Property="Foreground" Value="#E5534B" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="1.2*" />
+                        </Grid.ColumnDefinitions>
+                        <Button Grid.Column="0"
+                                Content="{Binding TestButtonText}"
+                                IsEnabled="{Binding CanTestConnection}"
+                                Command="{Binding TestConnectionCommand}"
+                                Style="{StaticResource SecondaryOutlineButtonStyle}" />
+                        <Button Grid.Column="2"
+                                Content="保存并连接"
+                                Command="{Binding SaveAndConnectCommand}"
+                                Style="{StaticResource AccentPrimaryButtonStyle}" />
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,1014 @@
+<UserControl x:Class="MicaDesk.Views.CountdownView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:vm="clr-namespace:MicaDesk.ViewModels"
+             FontFamily="{StaticResource MicaDeskFontFamily}"
+             FontSize="{StaticResource FontSizeBody}">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis" />
+
+        <!-- Compact Glass Capsule Mode RadioButton -->
+        <Style x:Key="CountdownModePillStyle" TargetType="RadioButton">
+            <Setter Property="FontFamily" Value="{StaticResource MicaDeskFontFamily}" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Foreground" Value="#96FFFFFF" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="ModeBd"
+                                Background="Transparent"
+                                CornerRadius="5"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                <Setter TargetName="ModeBd" Property="Background" Value="#12FFFFFF" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="#FAFFFFFF" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                                <Setter TargetName="ModeBd" Property="Background" Value="{DynamicResource ControlFillColorSecondaryBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="14,10,14,8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Row 0: Hero Focus Card (elevated dark-glass anchor) -->
+        <Border Grid.Row="0"
+                Visibility="{Binding HasFeaturedCard, Converter={StaticResource BoolToVis}}"
+                Background="#16FFFFFF"
+                CornerRadius="10"
+                Padding="14,11,14,12"
+                Margin="0,0,0,10"
+                BorderThickness="1"
+                SnapsToDevicePixels="True">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding FeaturedCard.IsOverdue}" Value="True">
+                            <Setter Property="BorderBrush" Value="#55E5534B" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+
+            <StackPanel DataContext="{Binding FeaturedCard}">
+                <!-- Header: Category badge + Date + Quick action -->
+                <Grid Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border CornerRadius="4"
+                                Padding="6,1.5"
+                                VerticalAlignment="Center">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                            <Setter Property="Background" Value="#26E5534B" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <ui:SymbolIcon Symbol="Star20"
+                                               FontSize="9.5"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                               Margin="0,0,3,0"
+                                               Visibility="{Binding IsAnniversary, Converter={StaticResource BoolToVis}}" />
+                                <ui:SymbolIcon Symbol="Clock16"
+                                               FontSize="9.5"
+                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                               Margin="0,0,3,0"
+                                               Visibility="{Binding IsCountUp, Converter={StaticResource BoolToVis}}" />
+                                <TextBlock Text="{Binding SourceBadgeText}"
+                                           FontSize="10"
+                                           FontWeight="SemiBold">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                                    <Setter Property="Foreground" Value="#FF7B73" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="{Binding TargetDateDisplayText}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="10.5"
+                                   Foreground="#88FFFFFF"
+                                   Margin="8,0,0,0"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button Command="{Binding TogglePinCommand}"
+                                Style="{StaticResource SmallIconButtonStyle}"
+                                Width="22"
+                                Height="22"
+                                Margin="0,0,2,0"
+                                ToolTip="置顶 / 取消置顶此计时">
+                            <ui:SymbolIcon Symbol="Pin20" FontSize="12">
+                                <ui:SymbolIcon.Style>
+                                    <Style TargetType="ui:SymbolIcon">
+                                        <Setter Property="Foreground" Value="#88FFFFFF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsPinnedFeatured}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:SymbolIcon.Style>
+                            </ui:SymbolIcon>
+                        </Button>
+                        <Button Command="{Binding CompleteScheduleDdlCommand}"
+                                Visibility="{Binding IsFromScheduleDdl, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource SmallIconButtonStyle}"
+                                Width="22"
+                                Height="22"
+                                ToolTip="标记该日程已完成">
+                            <ui:SymbolIcon Symbol="Checkmark16"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                        </Button>
+                        <Button Command="{Binding DeleteCustomCommand}"
+                                Width="22"
+                                Height="22"
+                                ToolTip="删除计时">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                    <Setter Property="Width" Value="22" />
+                                    <Setter Property="Height" Value="22" />
+                                    <Setter Property="Visibility" Value="Visible" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsFromScheduleDdl}" Value="True">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                            <ui:SymbolIcon Symbol="Dismiss16" FontSize="11" Foreground="#9EFFFFFF" />
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Title -->
+                <TextBlock Text="{Binding Title}"
+                           FontSize="14.5"
+                           FontWeight="SemiBold"
+                           Foreground="#FAFFFFFF"
+                           TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Title}"
+                           Margin="0,0,0,6" />
+
+                <!-- Hero Live Counter -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Bottom">
+                    <TextBlock Text="{Binding StatusPrefixText}"
+                               Visibility="{Binding HasStatusPrefix, Converter={StaticResource BoolToVis}}"
+                               FontSize="11"
+                               FontWeight="Medium"
+                               Margin="0,0,6,4"
+                               VerticalAlignment="Bottom">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="#9EFFFFFF" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                        <Setter Property="Foreground" Value="#FF7B73" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding RemainingDaysText}"
+                               Visibility="{Binding HasDaysText, Converter={StaticResource BoolToVis}}"
+                               FontSize="26"
+                               FontWeight="Bold"
+                               LineHeight="28"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Bottom">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource TabularTextStyle}">
+                                <Setter Property="Foreground" Value="#FAFFFFFF" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsActiveHighlight}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                        <Setter Property="Foreground" Value="#FF7B73" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <TextBlock Text="{Binding RemainingClockText}"
+                               FontSize="17"
+                               FontWeight="SemiBold"
+                               Margin="0,0,0,2"
+                               VerticalAlignment="Bottom">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource TabularTextStyle}">
+                                <Setter Property="Foreground" Value="#D8FFFFFF" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                        <Setter Property="Foreground" Value="#FF7B73" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
+
+                <!-- Elapsed Y/M/D Breakdown (for Count-Up) -->
+                <TextBlock Text="{Binding ElapsedBreakdownText}"
+                           Visibility="{Binding HasElapsedBreakdown, Converter={StaticResource BoolToVis}}"
+                           Style="{StaticResource TabularTextStyle}"
+                           FontSize="10.5"
+                           Foreground="#8EFFFFFF"
+                           Margin="0,4,0,0" />
+
+                <!-- Slim Progress Bar -->
+                <ProgressBar Height="3"
+                             Margin="0,10,0,0"
+                             Minimum="0"
+                             Maximum="100"
+                             Value="{Binding ProgressPercent, Mode=OneWay}"
+                             Background="{DynamicResource ControlFillColorDefaultBrush}">
+                    <ProgressBar.Style>
+                        <Style TargetType="ProgressBar">
+                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                    <Setter Property="Foreground" Value="#FF7B73" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ProgressBar.Style>
+                    <ProgressBar.Template>
+                        <ControlTemplate TargetType="ProgressBar">
+                            <Grid SnapsToDevicePixels="True">
+                                <Border x:Name="PART_Track"
+                                        CornerRadius="1.5"
+                                        Background="{TemplateBinding Background}" />
+                                <Border x:Name="PART_Indicator"
+                                        HorizontalAlignment="Left"
+                                        CornerRadius="1.5"
+                                        Background="{TemplateBinding Foreground}" />
+                            </Grid>
+                        </ControlTemplate>
+                    </ProgressBar.Template>
+                </ProgressBar>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 1: Toggleable Streamlined Composer Card -->
+        <Border Grid.Row="1"
+                Visibility="{Binding IsComposerOpen, Converter={StaticResource BoolToVis}}"
+                Margin="0,0,0,10"
+                Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                BorderThickness="1"
+                CornerRadius="10"
+                Padding="8,7"
+                SnapsToDevicePixels="True">
+            <StackPanel>
+                <!-- Segmented Capsule Mode Switcher + Close Button -->
+                <Grid Margin="0,0,0,7">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="0"
+                            Background="#10FFFFFF"
+                            CornerRadius="6"
+                            Padding="2">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <RadioButton Grid.Column="0"
+                                         GroupName="CountdownDraftMode"
+                                         Content="倒计时"
+                                         IsChecked="{Binding IsDraftCountdownMode, Mode=TwoWay}"
+                                         Style="{StaticResource CountdownModePillStyle}" />
+                            <RadioButton Grid.Column="1"
+                                         GroupName="CountdownDraftMode"
+                                         Content="累计日"
+                                         IsChecked="{Binding IsDraftCountUpMode, Mode=TwoWay}"
+                                         Style="{StaticResource CountdownModePillStyle}" />
+                            <RadioButton Grid.Column="2"
+                                         GroupName="CountdownDraftMode"
+                                         Content="纪念日"
+                                         IsChecked="{Binding IsDraftAnniversaryMode, Mode=TwoWay}"
+                                         Style="{StaticResource CountdownModePillStyle}" />
+                        </Grid>
+                    </Border>
+                    <Button Grid.Column="1"
+                            Command="{Binding CloseComposerCommand}"
+                            Style="{StaticResource SmallIconButtonStyle}"
+                            Width="24"
+                            Height="24"
+                            Margin="5,0,0,0"
+                            ToolTip="收起新建面板 (Esc)">
+                        <ui:SymbolIcon Symbol="Dismiss16" FontSize="10.5" Foreground="#9EFFFFFF" />
+                    </Button>
+                </Grid>
+
+                <!-- Title Input + Accent Add Button -->
+                <Border Background="#10FFFFFF"
+                        BorderBrush="#1AFFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="7"
+                        Height="30"
+                        Padding="9,0,4,0"
+                        Margin="0,0,0,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0"
+                                   Text="{Binding TitlePlaceholderText}"
+                                   FontSize="11.5"
+                                   Foreground="#78FFFFFF"
+                                   VerticalAlignment="Center"
+                                   IsHitTestVisible="False">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Text.Length, ElementName=CountdownTitleBox}" Value="0">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+
+                        <TextBox x:Name="CountdownTitleBox"
+                                 Grid.Column="0"
+                                 Text="{Binding DraftTitle, UpdateSourceTrigger=PropertyChanged}"
+                                 Background="Transparent"
+                                 BorderThickness="0"
+                                 Padding="0"
+                                 FontFamily="{StaticResource MicaDeskFontFamily}"
+                                 FontSize="12"
+                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                 CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                 VerticalContentAlignment="Center"
+                                 KeyDown="OnInputKeyDown">
+                            <TextBox.Style>
+                                <Style TargetType="TextBox">
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="TextBox">
+                                                <ScrollViewer x:Name="PART_ContentHost"
+                                                              Focusable="False"
+                                                              HorizontalScrollBarVisibility="Hidden"
+                                                              VerticalScrollBarVisibility="Hidden"
+                                                              VerticalAlignment="Center" />
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </TextBox.Style>
+                        </TextBox>
+
+                        <Button Grid.Column="1"
+                                Command="{Binding AddCountdownCommand}"
+                                Width="22"
+                                Height="22"
+                                Cursor="Hand"
+                                ToolTip="添加 (Enter)">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="AddPill"
+                                            Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                            CornerRadius="5">
+                                        <ui:SymbolIcon Symbol="Add16"
+                                                       FontSize="12"
+                                                       Foreground="White"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="AddPill" Property="Background" Value="#FF3FB4F0" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Date Pill + Optional Time Input -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button x:Name="CountdownDateBtn"
+                            Grid.Column="0"
+                            Command="{Binding ToggleDatePickerCommand}"
+                            Style="{StaticResource CompactPillButtonStyle}"
+                            Background="#12FFFFFF"
+                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                            Height="24"
+                            Padding="8,0"
+                            ToolTip="{Binding DatePickerTooltipText}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="CalendarLtr16"
+                                           FontSize="11.5"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                           Margin="0,0,5,0" />
+                            <TextBlock Text="{Binding DraftDateDisplayText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="11"
+                                       Foreground="#EEFFFFFF" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Real 6x7 Month Calendar Popup with quick date jump & year navigation -->
+                    <Popup PlacementTarget="{Binding ElementName=CountdownDateBtn}"
+                           Placement="Bottom"
+                           VerticalOffset="4"
+                           IsOpen="{Binding IsDatePickerOpen, Mode=TwoWay}"
+                           StaysOpen="False"
+                           AllowsTransparency="True"
+                           PopupAnimation="Fade"
+                           Opened="OnPopupOpened"
+                           Closed="OnPopupClosed">
+                        <Border Width="256"
+                                Margin="6"
+                                Padding="10,8"
+                                CornerRadius="8"
+                                Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                                BorderBrush="{DynamicResource SurfaceStrokeColorFlyoutBrush}"
+                                BorderThickness="1">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.28" Color="Black" />
+                            </Border.Effect>
+                            <StackPanel>
+                                <!-- Quick Historical Date Jump Row -->
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Border Grid.Column="0"
+                                            Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="5"
+                                            Height="24"
+                                            Padding="6,0">
+                                        <TextBox x:Name="QuickDateTextBox"
+                                                 Text="{Binding QuickDateInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 Background="Transparent"
+                                                 BorderThickness="0"
+                                                 FontSize="{StaticResource FontSizeMeta}"
+                                                 Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                 CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                 VerticalContentAlignment="Center"
+                                                 ToolTip="输入如 2019 8 20 或 2019-08-20 后按回车"
+                                                 KeyDown="OnQuickDateKeyDown">
+                                            <TextBox.Style>
+                                                <Style TargetType="TextBox">
+                                                    <Setter Property="Template">
+                                                        <Setter.Value>
+                                                            <ControlTemplate TargetType="TextBox">
+                                                                <ScrollViewer x:Name="PART_ContentHost"
+                                                                              Focusable="False"
+                                                                              HorizontalScrollBarVisibility="Hidden"
+                                                                              VerticalScrollBarVisibility="Hidden"
+                                                                              VerticalAlignment="Center" />
+                                                            </ControlTemplate>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                </Style>
+                                            </TextBox.Style>
+                                        </TextBox>
+                                    </Border>
+                                    <Button Grid.Column="1"
+                                            Command="{Binding ApplyQuickDateInputCommand}"
+                                            Content="跳转"
+                                            Style="{StaticResource CompactPillButtonStyle}"
+                                            Height="24"
+                                            Padding="8,0"
+                                            Margin="5,0,0,0" />
+                                </Grid>
+
+                                <TextBlock Text="{Binding QuickDateErrorText}"
+                                           FontSize="10"
+                                           Foreground="#E5534B"
+                                           Margin="2,0,0,4">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding QuickDateErrorText}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+
+                                <!-- Year & Month Navigation -->
+                                <Grid Margin="0,2,0,6">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0"
+                                            Command="{Binding PickerPrevYearCommand}"
+                                            Content="«"
+                                            Style="{StaticResource SmallIconButtonStyle}"
+                                            Width="20"
+                                            ToolTip="上一年" />
+                                    <Button Grid.Column="1"
+                                            Command="{Binding PickerPrevMonthCommand}"
+                                            Style="{StaticResource SmallIconButtonStyle}"
+                                            Width="22"
+                                            ToolTip="上个月">
+                                        <ui:SymbolIcon Symbol="ChevronLeft16" FontSize="12" />
+                                    </Button>
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding PickerMonthTitle}"
+                                               Style="{StaticResource TabularTextStyle}"
+                                               FontSize="{StaticResource FontSizeBody}"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                    <Button Grid.Column="3"
+                                            Command="{Binding PickerSelectTodayCommand}"
+                                            Content="今天"
+                                            Style="{StaticResource CompactPillButtonStyle}"
+                                            Height="22"
+                                            Padding="4,0"
+                                            Margin="0,0,2,0" />
+                                    <Button Grid.Column="4"
+                                            Command="{Binding PickerNextMonthCommand}"
+                                            Style="{StaticResource SmallIconButtonStyle}"
+                                            Width="22"
+                                            ToolTip="下个月">
+                                        <ui:SymbolIcon Symbol="ChevronRight16" FontSize="12" />
+                                    </Button>
+                                    <Button Grid.Column="5"
+                                            Command="{Binding PickerNextYearCommand}"
+                                            Content="»"
+                                            Style="{StaticResource SmallIconButtonStyle}"
+                                            Width="20"
+                                            ToolTip="下一年" />
+                                </Grid>
+
+                                <ItemsControl ItemsSource="{x:Static vm:ScheduleViewModel.WeekdayHeaders}" Margin="0,0,0,3">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="7" Rows="1" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}"
+                                                       FontSize="{StaticResource FontSizeMeta}"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       HorizontalAlignment="Center" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <ItemsControl ItemsSource="{Binding PickerDays}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <UniformGrid Columns="7" Rows="6" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:PickerDayViewModel}">
+                                            <Button Command="{Binding DataContext.PickDraftDateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Height="28"
+                                                    HorizontalAlignment="Stretch"
+                                                    VerticalAlignment="Stretch"
+                                                    Margin="0,1"
+                                                    Cursor="Hand"
+                                                    Background="Transparent"
+                                                    BorderThickness="0">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="DayBd"
+                                                                Width="28"
+                                                                Height="26"
+                                                                HorizontalAlignment="Center"
+                                                                VerticalAlignment="Center"
+                                                                CornerRadius="6"
+                                                                Background="Transparent"
+                                                                BorderBrush="Transparent"
+                                                                BorderThickness="1">
+                                                            <Grid>
+                                                                <TextBlock x:Name="DayNum"
+                                                                           Text="{Binding DayText}"
+                                                                           Style="{StaticResource TabularTextStyle}"
+                                                                           FontSize="{StaticResource FontSizeMeta}"
+                                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                           HorizontalAlignment="Center"
+                                                                           VerticalAlignment="Center" />
+                                                                <Ellipse x:Name="EventDot"
+                                                                         Width="3"
+                                                                         Height="3"
+                                                                         VerticalAlignment="Bottom"
+                                                                         HorizontalAlignment="Center"
+                                                                         Margin="0,0,0,2"
+                                                                         Fill="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                                         Visibility="{Binding HasPendingEvent, Converter={StaticResource BoolToVis}}" />
+                                                            </Grid>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <DataTrigger Binding="{Binding IsCurrentMonth}" Value="False">
+                                                                <Setter TargetName="DayNum" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                <Setter TargetName="DayNum" Property="Opacity" Value="0.6" />
+                                                            </DataTrigger>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="DayBd" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                            </Trigger>
+                                                            <DataTrigger Binding="{Binding IsToday}" Value="True">
+                                                                <Setter TargetName="DayBd" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                <Setter TargetName="DayNum" Property="FontWeight" Value="SemiBold" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                <Setter TargetName="DayBd" Property="Background" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                <Setter TargetName="DayNum" Property="Foreground" Value="White" />
+                                                                <Setter TargetName="DayNum" Property="Opacity" Value="1" />
+                                                                <Setter TargetName="DayNum" Property="FontWeight" Value="SemiBold" />
+                                                                <Setter TargetName="EventDot" Property="Fill" Value="White" />
+                                                            </DataTrigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+
+                    <!-- Optional inline time input (shown for Countdown & Count-Up) -->
+                    <Border Grid.Column="1"
+                            Margin="6,0,0,0"
+                            Background="#0CFFFFFF"
+                            CornerRadius="5"
+                            Height="24"
+                            Padding="7,0"
+                            Visibility="{Binding IsNormalTimeInputVisible, Converter={StaticResource BoolToVis}}">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" IsHitTestVisible="False">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Text.Length, ElementName=CountdownTimeBox}" Value="0">
+                                                <Setter Property="Visibility" Value="Visible" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <ui:SymbolIcon Symbol="Clock16"
+                                               FontSize="10.5"
+                                               Foreground="#75FFFFFF"
+                                               Margin="0,0,4,0" />
+                                <TextBlock Text="时间(可选，如 08:00)"
+                                           FontSize="10.5"
+                                           Foreground="#75FFFFFF" />
+                            </StackPanel>
+                            <TextBox x:Name="CountdownTimeBox"
+                                     Text="{Binding DraftTimeInput, UpdateSourceTrigger=PropertyChanged}"
+                                     Background="Transparent"
+                                     BorderThickness="0"
+                                     FontSize="11"
+                                     Foreground="#EEFFFFFF"
+                                     CaretBrush="#EEFFFFFF"
+                                     VerticalContentAlignment="Center"
+                                     KeyDown="OnInputKeyDown">
+                                <TextBox.Style>
+                                    <Style TargetType="TextBox">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="TextBox">
+                                                    <ScrollViewer x:Name="PART_ContentHost"
+                                                                  Focusable="False"
+                                                                  HorizontalScrollBarVisibility="Hidden"
+                                                                  VerticalScrollBarVisibility="Hidden"
+                                                                  VerticalAlignment="Center" />
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </TextBox.Style>
+                            </TextBox>
+                        </Grid>
+                    </Border>
+
+                    <!-- Yearly Recurring hint when Anniversary mode is active -->
+                    <TextBlock Grid.Column="1"
+                               Text="每年循环 · 自动同步到桌面卡片"
+                               Visibility="{Binding IsDraftAnniversaryMode, Converter={StaticResource BoolToVis}}"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                               VerticalAlignment="Center"
+                               Margin="8,0,0,0" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Row 2: All Timers List / Empty State -->
+        <Grid Grid.Row="2">
+            <!-- Empty State -->
+            <StackPanel Visibility="{Binding IsEmptyList, Converter={StaticResource BoolToVis}}"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Margin="16,0">
+                <ui:SymbolIcon Symbol="Timer20"
+                               FontSize="24"
+                               Foreground="#60FFFFFF"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,8" />
+                <TextBlock Text="暂无计时项目"
+                           FontSize="{StaticResource FontSizeBody}"
+                           Foreground="#B8FFFFFF"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,4" />
+                <TextBlock Text="点击下方按钮新建倒计时 / 累计日 / 纪念日，或在日程中标记 DDL"
+                           FontSize="10.5"
+                           Foreground="#78FFFFFF"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Margin="0,0,0,12" />
+                <Button Command="{Binding ToggleComposerCommand}"
+                        Style="{StaticResource CompactPillButtonStyle}"
+                        Background="{DynamicResource AccentFillColorDefaultBrush}"
+                        Foreground="White"
+                        Height="28"
+                        Padding="14,0"
+                        HorizontalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Add16" FontSize="11.5" Foreground="White" Margin="0,0,4,0" />
+                        <TextBlock Text="新建计时" FontSize="11.5" FontWeight="Medium" Foreground="White" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Compact List -->
+            <Grid Visibility="{Binding HasTabList, Converter={StaticResource BoolToVis}}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0" Margin="2,0,2,6">
+                    <TextBlock Text="全部项目"
+                               FontSize="10.5"
+                               FontWeight="SemiBold"
+                               Foreground="#88FFFFFF"
+                               VerticalAlignment="Center" />
+                    <Button Command="{Binding ToggleComposerCommand}"
+                            HorizontalAlignment="Right"
+                            Style="{StaticResource CompactPillButtonStyle}"
+                            Background="#16FFFFFF"
+                            BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                            Height="22"
+                            Padding="8,0"
+                            ToolTip="展开 / 收起新建面板">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SymbolIcon Symbol="Add16" FontSize="10.5" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,3,0" />
+                            <TextBlock FontSize="10.5" Foreground="{DynamicResource TextFillColorPrimaryBrush}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="新建" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsComposerOpen}" Value="True">
+                                                <Setter Property="Text" Value="收起" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <ScrollViewer Grid.Row="1"
+                              Style="{StaticResource ThinScrollViewerStyle}"
+                              VerticalScrollBarVisibility="Hidden"
+                              Padding="0,0,4,0">
+                    <ItemsControl ItemsSource="{Binding Cards}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:CountdownCardViewModel}">
+                                <Border x:Name="TabRow"
+                                        CornerRadius="8"
+                                        Margin="0,0,0,5"
+                                        Padding="10,7"
+                                        BorderThickness="1"
+                                        Background="#10FFFFFF"
+                                        BorderBrush="#16FFFFFF"
+                                        Cursor="Hand"
+                                        ToolTip="点击切换至上方焦点"
+                                        MouseLeftButtonUp="OnTabRowMouseLeftButtonUp"
+                                        SnapsToDevicePixels="True">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Subtle status indicator dot -->
+                                        <Ellipse x:Name="StatusDot"
+                                                 Grid.Column="0"
+                                                 Width="6"
+                                                 Height="6"
+                                                 VerticalAlignment="Center"
+                                                 Margin="0,0,9,0"
+                                                 Fill="#70FFFFFF" />
+
+                                        <!-- Title + Date meta -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock x:Name="TabTitle"
+                                                       Text="{Binding Title}"
+                                                       FontSize="12"
+                                                       Foreground="#EEFFFFFF"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding TargetDateDisplayText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="9.5"
+                                                       Foreground="#7CFFFFFF"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,1,0,0" />
+                                        </StackPanel>
+
+                                        <!-- Right Tabular Badge -->
+                                        <Border x:Name="RemainPill"
+                                                Grid.Column="2"
+                                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                CornerRadius="5"
+                                                Padding="7,2.5"
+                                                VerticalAlignment="Center">
+                                            <TextBlock x:Name="RemainText"
+                                                       Text="{Binding CompactRemainingText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10.5"
+                                                       FontWeight="Medium"
+                                                       Foreground="#D8FFFFFF" />
+                                        </Border>
+
+                                        <!-- Hover / Pinned Quick Action -->
+                                        <StackPanel x:Name="TabHoverActions"
+                                                    Grid.Column="3"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center"
+                                                    Margin="4,0,0,0">
+                                            <Button x:Name="RowPinBtn"
+                                                    Command="{Binding TogglePinCommand}"
+                                                    Click="OnActionButtonClicked"
+                                                    Style="{StaticResource SmallIconButtonStyle}"
+                                                    Width="20"
+                                                    Height="20"
+                                                    ToolTip="置顶 / 取消置顶">
+                                                <ui:SymbolIcon x:Name="RowPinIcon" Symbol="Pin20" FontSize="10.5" Foreground="#9EFFFFFF" />
+                                            </Button>
+                                            <Button x:Name="RowCompleteBtn"
+                                                    Command="{Binding CompleteScheduleDdlCommand}"
+                                                    Click="OnActionButtonClicked"
+                                                    Width="20"
+                                                    Height="20"
+                                                    ToolTip="标记该日程已完成">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                                        <Setter Property="Width" Value="20" />
+                                                        <Setter Property="Height" Value="20" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsFromScheduleDdl}" Value="True" />
+                                                                    <Condition Binding="{Binding IsMouseOver, ElementName=TabRow}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <ui:SymbolIcon Symbol="Checkmark16"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                            </Button>
+                                            <Button x:Name="RowDeleteBtn"
+                                                    Command="{Binding DeleteCustomCommand}"
+                                                    Click="OnActionButtonClicked"
+                                                    Width="20"
+                                                    Height="20"
+                                                    ToolTip="删除计时">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                                        <Setter Property="Width" Value="20" />
+                                                        <Setter Property="Height" Value="20" />
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                        <Style.Triggers>
+                                                            <MultiDataTrigger>
+                                                                <MultiDataTrigger.Conditions>
+                                                                    <Condition Binding="{Binding IsFromScheduleDdl}" Value="False" />
+                                                                    <Condition Binding="{Binding IsMouseOver, ElementName=TabRow}" Value="True" />
+                                                                </MultiDataTrigger.Conditions>
+                                                                <Setter Property="Visibility" Value="Visible" />
+                                                            </MultiDataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <ui:SymbolIcon Symbol="Dismiss16" FontSize="10" Foreground="#B8FFFFFF" />
+                                            </Button>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinnedFeatured}" Value="False">
+                                        <Setter TargetName="RowPinBtn" Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsPinnedFeatured}" Value="True">
+                                        <Setter TargetName="RowPinBtn" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="RowPinIcon" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </DataTrigger>
+                                    <Trigger SourceName="TabRow" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="TabRow" Property="Background" Value="#1AFFFFFF" />
+                                        <Setter TargetName="RowPinBtn" Property="Visibility" Value="Visible" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding IsActiveHighlight}" Value="True">
+                                        <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <Setter TargetName="RemainText" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSelectedFeatured}" Value="True">
+                                        <Setter TargetName="TabRow" Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                        <Setter TargetName="TabRow" Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                        <Setter TargetName="StatusDot" Property="Fill" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <Setter TargetName="TabTitle" Property="FontWeight" Value="SemiBold" />
+                                        <Setter TargetName="TabTitle" Property="Foreground" Value="#FAFFFFFF" />
+                                        <Setter TargetName="RemainPill" Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                        <Setter TargetName="RemainText" Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        <Setter TargetName="RemainText" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsOverdue}" Value="True">
+                                        <Setter TargetName="StatusDot" Property="Fill" Value="#FF7B73" />
+                                        <Setter TargetName="RemainText" Property="Foreground" Value="#FF7B73" />
+                                        <Setter TargetName="RemainPill" Property="Background" Value="#22E5534B" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,1253 @@
+<Window x:Class="MicaDesk.Views.DesktopHubWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:views="clr-namespace:MicaDesk.Views"
+        xmlns:vm="clr-namespace:MicaDesk.ViewModels"
+        Title="MicaDesk"
+        Width="368"
+        Height="510"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        AllowDrop="True"
+        Background="Transparent"
+        FontFamily="{StaticResource MicaDeskFontFamily}"
+        FontSize="{StaticResource FontSizeBody}"
+        Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+        TextOptions.TextFormattingMode="Ideal"
+        TextOptions.TextRenderingMode="ClearType"
+        UseLayoutRounding="True"
+        PreviewDragEnter="OnWindowDragEnter"
+        PreviewDragOver="OnWindowDragOver"
+        PreviewDragLeave="OnWindowDragLeave"
+        PreviewDrop="OnWindowDrop"
+        PreviewKeyDown="OnWindowPreviewKeyDown"
+        PreviewMouseMove="OnDragSurfaceMouseMove"
+        PreviewMouseLeftButtonUp="OnDragSurfaceMouseLeftButtonUp"
+        LostMouseCapture="OnDragSurfaceLostMouseCapture">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ui:ThemesDictionary Theme="Dark" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <BooleanToVisibilityConverter x:Key="BoolToVis" />
+            <CornerRadius x:Key="HubCardCornerRadius">8</CornerRadius>
+
+            <!-- Dynamic Glass Palette (overwritten at runtime by ApplyAppearanceFromSettings) -->
+            <SolidColorBrush x:Key="TextFillColorPrimaryBrush" Color="#F5FFFFFF" />
+            <SolidColorBrush x:Key="TextFillColorSecondaryBrush" Color="#C8FFFFFF" />
+            <SolidColorBrush x:Key="TextFillColorTertiaryBrush" Color="#8EFFFFFF" />
+            <SolidColorBrush x:Key="TextFillColorDisabledBrush" Color="#55FFFFFF" />
+
+            <SolidColorBrush x:Key="CardBackgroundFillColorDefaultBrush" Color="#18FFFFFF" />
+            <SolidColorBrush x:Key="CardBackgroundFillColorSecondaryBrush" Color="#12FFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorDefaultBrush" Color="#1EFFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorSecondaryBrush" Color="#28FFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorTertiaryBrush" Color="#14FFFFFF" />
+            <SolidColorBrush x:Key="ControlFillColorInputActiveBrush" Color="#26FFFFFF" />
+            <SolidColorBrush x:Key="ControlStrokeColorDefaultBrush" Color="#28FFFFFF" />
+            <SolidColorBrush x:Key="ControlStrokeColorSecondaryBrush" Color="#1EFFFFFF" />
+            <SolidColorBrush x:Key="SurfaceStrokeColorDefaultBrush" Color="#2AFFFFFF" />
+            <SolidColorBrush x:Key="DividerStrokeColorDefaultBrush" Color="#1CFFFFFF" />
+            <SolidColorBrush x:Key="SubtleFillColorSecondaryBrush" Color="#1CFFFFFF" />
+            <SolidColorBrush x:Key="SubtleFillColorTertiaryBrush" Color="#2CFFFFFF" />
+
+            <SolidColorBrush x:Key="SolidBackgroundFillColorBaseBrush" Color="#F2181A22" />
+            <SolidColorBrush x:Key="SolidBackgroundFillColorSecondaryBrush" Color="#F41D202A" />
+            <SolidColorBrush x:Key="SolidBackgroundFillColorTertiaryBrush" Color="#F2242834" />
+
+            <SolidColorBrush x:Key="SystemAccentColorPrimaryBrush" Color="#FF52C5FF" />
+            <SolidColorBrush x:Key="SystemAccentColorSecondaryBrush" Color="#FF3FB4F0" />
+            <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF2997D8" />
+            <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF68CEFF" />
+            <SolidColorBrush x:Key="AccentSoftFillBrush" Color="#2252C5FF" />
+            <SolidColorBrush x:Key="AccentSoftBorderBrush" Color="#4452C5FF" />
+
+            <SolidColorBrush x:Key="HubBorderBrush" Color="#2CFFFFFF" />
+            <SolidColorBrush x:Key="PopupSurfaceBrush" Color="#F5181C28" />
+            <SolidColorBrush x:Key="ChromeBottomBgBrush" Color="#0E000000" />
+            <SolidColorBrush x:Key="DragOverlayBgBrush" Color="#DA12151E" />
+
+            <!-- Dynamic bottom tab button style (transparent bg because sliding pill draws active state) -->
+            <Style x:Key="HubDynamicTabButtonStyle" TargetType="Button">
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="TabHoverBg"
+                                    Background="Transparent"
+                                    CornerRadius="7"
+                                    Margin="3,4"
+                                    Padding="0,3"
+                                    SnapsToDevicePixels="True">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="TabHoverBg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                </Trigger>
+                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <!-- Overview clickable mini card hover highlight -->
+            <Style x:Key="OverviewGlassCardStyle" TargetType="Border">
+                <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="{DynamicResource DividerStrokeColorDefaultBrush}" />
+                <Setter Property="CornerRadius" Value="{DynamicResource HubCardCornerRadius}" />
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border x:Name="HubSurface"
+            CornerRadius="8"
+            BorderThickness="1"
+            BorderBrush="{DynamicResource HubBorderBrush}"
+            Background="#08FFFFFF"
+            SnapsToDevicePixels="True"
+            ClipToBounds="True">
+        <Border.ContextMenu>
+            <ContextMenu x:Name="HubContextMenu">
+                <MenuItem Header="立即刷新天气与网络" Click="OnMenuRefreshClicked" />
+                <Separator />
+                <MenuItem x:Name="MenuPinned" Header="始终置顶悬浮" IsCheckable="True" Click="OnMenuPinnedClicked" />
+                <MenuItem x:Name="MenuLocked" Header="锁定卡片位置" IsCheckable="True" Click="OnMenuLockedClicked" />
+                <MenuItem Header="概览显示组件">
+                    <MenuItem x:Name="MenuShowWeather" Header="实时天气与日期" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                    <MenuItem x:Name="MenuShowCourses" Header="今日课程" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                    <MenuItem x:Name="MenuShowTodayTasks" Header="今日重点待办" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                    <MenuItem x:Name="MenuShowNetwork" Header="网络环境 &amp; IP" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                    <MenuItem x:Name="MenuShowHolidays" Header="近期节假日 &amp; 纪念日" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                    <MenuItem x:Name="MenuShowCountUps" Header="置顶累计日" IsCheckable="True" Click="OnMenuToggleModuleClicked" />
+                </MenuItem>
+                <MenuItem Header="重置卡片位置" Click="OnMenuResetPositionClicked" />
+                <Separator />
+                <MenuItem Header="打开控制中心 (大月历 / 课表 / 外观)" Click="OnMenuOpenStudioClicked" />
+                <MenuItem Header="隐藏桌面卡片" Click="OnMenuHideHubClicked" />
+            </ContextMenu>
+        </Border.ContextMenu>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Option B Ultra-Minimal Auto-Hiding Top Bar (only MicaDesk + Studio icon, zero divider) -->
+                <Border x:Name="TopBarBorder"
+                        Grid.Row="0"
+                        Height="32"
+                        Opacity="1"
+                        ClipToBounds="True"
+                        Background="#01000000"
+                        Padding="14,0,8,0"
+                        MouseLeftButtonDown="OnDragSurfaceMouseLeftButtonDown">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="TopBarTransform" X="0" Y="0" />
+                    </Border.RenderTransform>
+                    <Grid Height="32" VerticalAlignment="Top">
+                        <TextBlock Text="MicaDesk"
+                                   FontSize="11"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   HorizontalAlignment="Left" />
+
+                        <Button Command="{Binding OpenStudioCommand}"
+                                Style="{StaticResource HeaderIconButtonStyle}"
+                                Width="24"
+                                Height="24"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Opacity="0.78"
+                                ToolTip="打开控制中心（大月历 · 课表 · 模块与外观）">
+                            <ui:SymbolIcon Symbol="WindowNew20" FontSize="12.5" />
+                        </Button>
+                    </Grid>
+                </Border>
+
+                <!-- Row 1: Unified Multi-Tab Content Area with GPU fade+slide transitions -->
+                <Grid x:Name="ContentAreaGrid" Grid.Row="1" ClipToBounds="True">
+                    <Grid.RenderTransform>
+                        <TranslateTransform x:Name="ContentAreaTransform" X="0" Y="0" />
+                    </Grid.RenderTransform>
+                    <!-- Tab 0: Overview -->
+                    <Grid x:Name="Tab0Panel"
+                          Visibility="{Binding IsOverviewTabActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Grid.RenderTransform>
+
+                        <ScrollViewer x:Name="OverviewScrollViewer"
+                                      Style="{StaticResource ThinScrollViewerStyle}"
+                                      VerticalScrollBarVisibility="Hidden"
+                                      Padding="14,10,14,10"
+                                      Background="#01000000"
+                                      MouseLeftButtonDown="OnDragSurfaceMouseLeftButtonDown">
+                            <StackPanel x:Name="OverviewContentStack"
+                                        VerticalAlignment="Top"
+                                        SizeChanged="OnOverviewContentSizeChanged">
+
+                                <!-- Section A: Weather + Date Hero (collapses to single compact row when resting) -->
+                                <Grid x:Name="OverviewWeatherSection"
+                                      Visibility="{Binding ShowWeather, Converter={StaticResource BoolToVis}}">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Margin" Value="0,0,0,6" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsHubExpanded}" Value="True">
+                                                    <Setter Property="Margin" Value="0,0,0,10" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding TemperatureText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="34"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                       LineHeight="36" />
+                                            <ui:SymbolIcon FontSize="22"
+                                                           Margin="10,0,0,0"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                                                <ui:SymbolIcon.Style>
+                                                    <Style TargetType="ui:SymbolIcon">
+                                                        <Setter Property="Symbol" Value="WeatherPartlyCloudyDay20" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherSunny20">
+                                                                <Setter Property="Symbol" Value="WeatherSunny20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherCloudy20">
+                                                                <Setter Property="Symbol" Value="WeatherCloudy20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherRain20">
+                                                                <Setter Property="Symbol" Value="WeatherRain20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherSnow20">
+                                                                <Setter Property="Symbol" Value="WeatherSnow20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherThunderstorm20">
+                                                                <Setter Property="Symbol" Value="WeatherThunderstorm20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding WeatherIconSymbol}" Value="WeatherFog20">
+                                                                <Setter Property="Symbol" Value="WeatherFog20" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ui:SymbolIcon.Style>
+                                            </ui:SymbolIcon>
+                                        </StackPanel>
+
+                                        <TextBlock x:Name="WeatherConditionTextBlock"
+                                                   Text="{Binding WeatherConditionText}"
+                                                   Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
+                                                   FontSize="{StaticResource FontSizeBody}"
+                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="0,3,0,0" />
+                                        <TextBlock x:Name="WeatherRangeTextBlock"
+                                                   Text="{Binding WeatherRangeText}"
+                                                   Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Margin="0,2,0,0" />
+                                    </StackPanel>
+
+                                    <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <Button x:Name="WeatherRefreshButton"
+                                                Command="{Binding RefreshAllCommand}"
+                                                Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
+                                                Style="{StaticResource SmallIconButtonStyle}"
+                                                Width="22"
+                                                Height="22"
+                                                HorizontalAlignment="Right"
+                                                Opacity="0.68"
+                                                Margin="0,0,0,3"
+                                                ToolTip="刷新天气与网络">
+                                            <ui:SymbolIcon Symbol="ArrowSync16" FontSize="12" />
+                                        </Button>
+
+                                        <TextBlock Text="{Binding TodayDateText}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="{StaticResource FontSizeSection}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                   HorizontalAlignment="Right" />
+                                        <TextBlock Text="{Binding TodayWeekdayText}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   HorizontalAlignment="Right"
+                                                   Margin="0,1,0,0" />
+                                    </StackPanel>
+                                </Grid>
+
+                                <!-- Section B: Today's Courses Summary Card (auto-hides when empty & resting) -->
+                                <Border x:Name="OverviewCoursesSection"
+                                        Visibility="{Binding ShowCoursesCard, Converter={StaticResource BoolToVis}}"
+                                        Style="{StaticResource OverviewGlassCardStyle}"
+                                        Padding="10,7"
+                                        Margin="0,0,0,8"
+                                        Cursor="Hand"
+                                        MouseLeftButtonUp="OnOverviewCoursesCardClicked">
+                                    <StackPanel>
+                                        <Grid x:Name="CoursesHeaderGrid"
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="Book20"
+                                                               FontSize="12"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Margin="0,0,5,0" />
+                                                <TextBlock Text="今日课程"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <Border Background="{DynamicResource AccentSoftFillBrush}"
+                                                        CornerRadius="4"
+                                                        Padding="5,0.5"
+                                                        Margin="6,0,0,0">
+                                                    <TextBlock Text="{Binding CurrentWeekText}"
+                                                               Style="{StaticResource TabularTextStyle}"
+                                                               FontSize="9"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding TodayCoursesCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       HorizontalAlignment="Right"
+                                                       VerticalAlignment="Center" />
+                                        </Grid>
+
+                                        <TextBlock Text="{Binding TodayCoursesEmptyText}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Margin="0,2,0,1">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasTodayCourses}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <ItemsControl ItemsSource="{Binding TodayCourseItems}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:CourseDisplayItem}">
+                                                    <Grid Margin="0,2,0,2">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="3" />
+                                                            <ColumnDefinition Width="7" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+                                                        <Border Grid.Column="0"
+                                                                Background="{Binding ColorBrush}"
+                                                                CornerRadius="1.5"
+                                                                Margin="0,2" />
+                                                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Name}"
+                                                                       FontSize="12"
+                                                                       FontWeight="Medium"
+                                                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       MaxWidth="150" />
+                                                            <TextBlock Text="{Binding Location, StringFormat='· {0}'}"
+                                                                       Visibility="{Binding HasLocation, Converter={StaticResource BoolToVis}}"
+                                                                       FontSize="10.5"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       MaxWidth="80"
+                                                                       Margin="3,0,0,0"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding StartTimeText}"
+                                                                   Style="{StaticResource TabularTextStyle}"
+                                                                   FontSize="10.5"
+                                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="6,0,0,0" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Section C: Today's Priority Tasks (auto-hides when empty & resting) -->
+                                <Border x:Name="OverviewTasksSection"
+                                        Visibility="{Binding ShowTasksCard, Converter={StaticResource BoolToVis}}"
+                                        Style="{StaticResource OverviewGlassCardStyle}"
+                                        Padding="11,7"
+                                        Margin="0,0,0,8">
+                                    <StackPanel>
+                                        <Grid x:Name="TasksHeaderGrid"
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <TextBlock Text="今日重点"
+                                                       FontSize="10.5"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            <TextBlock Text="{Binding TodayPendingCountText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="10"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       HorizontalAlignment="Right" />
+                                        </Grid>
+
+                                        <TextBlock Text="今日暂无待办"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   Margin="0,2,0,2">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding HasTodayTasks}" Value="True">
+                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+
+                                        <ItemsControl ItemsSource="{Binding TodayTasks}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:WidgetTaskItem}">
+                                                    <Grid Margin="0,2,0,3">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="5" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="Auto" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <Border Grid.Column="0"
+                                                                Width="2.5"
+                                                                Height="13"
+                                                                CornerRadius="1.25"
+                                                                HorizontalAlignment="Left"
+                                                                VerticalAlignment="Center"
+                                                                Background="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                                                Visibility="{Binding IsDdl, Converter={StaticResource BoolToVis}}" />
+
+                                                        <CheckBox Grid.Column="1"
+                                                                  IsChecked="{Binding IsDone, Mode=TwoWay}"
+                                                                  Style="{StaticResource ScheduleCheckBoxStyle}"
+                                                                  Width="14"
+                                                                  Height="14"
+                                                                  Margin="0,0,7,0" />
+
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding Title}"
+                                                                   FontSize="{StaticResource FontSizeBody}"
+                                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip="{Binding Title}"
+                                                                   VerticalAlignment="Center" />
+
+                                                        <TextBlock Grid.Column="3"
+                                                                   Text="{Binding TimeText}"
+                                                                   Style="{StaticResource TabularTextStyle}"
+                                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                   Margin="6,0,0,0"
+                                                                   VerticalAlignment="Center" />
+                                                    </Grid>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+
+                                <!-- Section D: Compact Side-by-Side Row — Network & Nearest Holiday -->
+                                <Grid x:Name="OverviewNetHolidaySection">
+                                    <Grid.Style>
+                                        <Style TargetType="Grid">
+                                            <Setter Property="Margin" Value="0,0,0,8" />
+                                            <Style.Triggers>
+                                                <MultiDataTrigger>
+                                                    <MultiDataTrigger.Conditions>
+                                                        <Condition Binding="{Binding ShowNetwork}" Value="False" />
+                                                        <Condition Binding="{Binding ShowHolidays}" Value="False" />
+                                                    </MultiDataTrigger.Conditions>
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Setter Property="Margin" Value="0" />
+                                                </MultiDataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Grid.Style>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition>
+                                            <ColumnDefinition.Style>
+                                                <Style TargetType="ColumnDefinition">
+                                                    <Setter Property="Width" Value="1.45*" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ShowNetwork}" Value="False">
+                                                            <Setter Property="Width" Value="0" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ColumnDefinition.Style>
+                                        </ColumnDefinition>
+                                        <ColumnDefinition>
+                                            <ColumnDefinition.Style>
+                                                <Style TargetType="ColumnDefinition">
+                                                    <Setter Property="Width" Value="8" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ShowNetwork}" Value="False">
+                                                            <Setter Property="Width" Value="0" />
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding ShowHolidays}" Value="False">
+                                                            <Setter Property="Width" Value="0" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ColumnDefinition.Style>
+                                        </ColumnDefinition>
+                                        <ColumnDefinition>
+                                            <ColumnDefinition.Style>
+                                                <Style TargetType="ColumnDefinition">
+                                                    <Setter Property="Width" Value="1*" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding ShowHolidays}" Value="False">
+                                                            <Setter Property="Width" Value="0" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ColumnDefinition.Style>
+                                        </ColumnDefinition>
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- Network Card -->
+                                    <Border Grid.Column="0"
+                                            Visibility="{Binding ShowNetwork, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource OverviewGlassCardStyle}"
+                                            Padding="10,8">
+                                        <StackPanel>
+                                            <Grid Margin="0,0,0,5">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:SymbolIcon FontSize="12"
+                                                                   Margin="0,0,5,0"
+                                                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}">
+                                                        <ui:SymbolIcon.Style>
+                                                            <Style TargetType="ui:SymbolIcon">
+                                                                <Setter Property="Symbol" Value="Globe20" />
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsWifiConnection}" Value="True">
+                                                                        <Setter Property="Symbol" Value="Wifi120" />
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </ui:SymbolIcon.Style>
+                                                    </ui:SymbolIcon>
+                                                    <TextBlock Text="{Binding NetworkTypeLabel}"
+                                                               FontSize="10.5"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                               MaxWidth="112"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                    <Border Visibility="{Binding IsProxyEnabled, Converter={StaticResource BoolToVis}}"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                            CornerRadius="4"
+                                                            Padding="4,0.5"
+                                                            Margin="5,0,0,0">
+                                                        <TextBlock Text="代理" FontSize="9" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                    </Border>
+                                                </StackPanel>
+                                                <TextBlock Text="已复制"
+                                                           Visibility="{Binding HasCopyFeedback, Converter={StaticResource BoolToVis}}"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center" />
+                                            </Grid>
+
+                                            <Grid Margin="0,0,0,2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           Text="局域网"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,6,0" />
+                                                <Button Grid.Column="1"
+                                                        Command="{Binding CopyIpCommand}"
+                                                        CommandParameter="{Binding LocalIpText}"
+                                                        FocusVisualStyle="{x:Null}"
+                                                        HorizontalAlignment="Left"
+                                                        Cursor="Hand"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Padding="0"
+                                                        ToolTip="点击复制局域网 IP">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <ContentPresenter />
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                    <TextBlock Text="{Binding LocalIpText}"
+                                                               Style="{StaticResource TabularTextStyle}"
+                                                               FontSize="11.5"
+                                                               FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Button>
+                                            </Grid>
+
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Grid.Column="0"
+                                                           Text="公网"
+                                                           FontSize="9.5"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="0,0,15,0" />
+                                                <Button Grid.Column="1"
+                                                        Command="{Binding CopyIpCommand}"
+                                                        CommandParameter="{Binding PublicIpText}"
+                                                        FocusVisualStyle="{x:Null}"
+                                                        HorizontalAlignment="Left"
+                                                        Cursor="Hand"
+                                                        Background="Transparent"
+                                                        BorderThickness="0"
+                                                        Padding="0"
+                                                        ToolTip="{Binding PublicLocationText}">
+                                                    <Button.Template>
+                                                        <ControlTemplate TargetType="Button">
+                                                            <ContentPresenter />
+                                                        </ControlTemplate>
+                                                    </Button.Template>
+                                                    <TextBlock Text="{Binding PublicIpText}"
+                                                               Style="{StaticResource TabularTextStyle}"
+                                                               FontSize="11.5"
+                                                               FontWeight="Medium"
+                                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </Button>
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding PublicLocationText}"
+                                                       FontSize="9.5"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding PublicLocationText}"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Nearest Holiday Card -->
+                                    <Border Grid.Column="2"
+                                            Visibility="{Binding ShowHolidays, Converter={StaticResource BoolToVis}}"
+                                            Style="{StaticResource OverviewGlassCardStyle}"
+                                            Padding="10,8">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <StackPanel x:Name="HolidayHeaderPanel"
+                                                        Grid.Row="0"
+                                                        Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
+                                                        Orientation="Horizontal"
+                                                        VerticalAlignment="Center"
+                                                        Margin="0,0,0,4">
+                                                <ui:SymbolIcon Symbol="CalendarStar20"
+                                                               FontSize="11.5"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Margin="0,0,4,0" />
+                                                <TextBlock Text="近期节日"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <StackPanel Grid.Row="1"
+                                                        DataContext="{Binding NearestEvent}"
+                                                        VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}"
+                                                           FontSize="13.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip="{Binding Title}" />
+                                                <TextBlock Text="{Binding DateDisplayText}"
+                                                           Style="{StaticResource TabularTextStyle}"
+                                                           FontSize="10"
+                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                           Margin="0,1,0,0" />
+                                            </StackPanel>
+                                            <Border Grid.Row="2"
+                                                    Visibility="{Binding HasNearestEvent, Converter={StaticResource BoolToVis}}"
+                                                    HorizontalAlignment="Left"
+                                                    CornerRadius="4"
+                                                    Padding="6,1.5"
+                                                    Margin="0,5,0,0"
+                                                    Background="{DynamicResource AccentSoftFillBrush}">
+                                                <TextBlock DataContext="{Binding NearestEvent}"
+                                                           Text="{Binding CountdownBadgeText}"
+                                                           Style="{StaticResource TabularTextStyle}"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                            </Border>
+                                        </Grid>
+                                    </Border>
+                                </Grid>
+
+                                <!-- Section E: Manual Pinned Count-Up Timers (auto-hides when empty & resting) -->
+                                <Border x:Name="OverviewCountUpsSection"
+                                        Visibility="{Binding ShowCountUpsCard, Converter={StaticResource BoolToVis}}"
+                                        Style="{StaticResource OverviewGlassCardStyle}"
+                                        Padding="11,8"
+                                        Margin="0,0,0,4">
+                                    <StackPanel>
+                                        <Grid x:Name="CountUpsHeaderGrid"
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <ui:SymbolIcon Symbol="Clock16"
+                                                               FontSize="10.5"
+                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                               Margin="0,0,4,0" />
+                                                <TextBlock Text="累计日"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+
+                                            <Button Command="{Binding OpenCountUpPickerCommand}"
+                                                    Visibility="{Binding CanAddPinnedCountUp, Converter={StaticResource BoolToVis}}"
+                                                    HorizontalAlignment="Right"
+                                                    Style="{StaticResource CompactPillButtonStyle}"
+                                                    Height="18"
+                                                    Padding="5,0"
+                                                    ToolTip="添加或固定一个累计日（最多 2 个）">
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <ui:SymbolIcon Symbol="Add16" FontSize="9.5" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" Margin="0,0,2,0" />
+                                                    <TextBlock Text="添加" FontSize="9.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+
+                                        <Popup PlacementTarget="{Binding ElementName=OverviewCountUpsSection}"
+                                                   Placement="Top"
+                                                   VerticalOffset="-6"
+                                                   IsOpen="{Binding IsCountUpPickerOpen, Mode=TwoWay}"
+                                                   StaysOpen="False"
+                                                   AllowsTransparency="True"
+                                                   PopupAnimation="Fade"
+                                                   Opened="OnOverviewPopupOpened"
+                                                   Closed="OnOverviewPopupClosed">
+                                                <Border Width="290"
+                                                        Margin="6"
+                                                        Padding="12,10"
+                                                        CornerRadius="10"
+                                                        Background="{DynamicResource PopupSurfaceBrush}"
+                                                        BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                        BorderThickness="1">
+                                                    <Border.Effect>
+                                                        <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.32" Color="Black" />
+                                                    </Border.Effect>
+                                                    <StackPanel>
+                                                        <TextBlock Text="添加累计日到概览（最多 2 个）"
+                                                                   FontSize="11.5"
+                                                                   FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                   Margin="0,0,0,8" />
+                                                        <StackPanel Visibility="{Binding HasAvailableCountUpsToPin, Converter={StaticResource BoolToVis}}"
+                                                                    Margin="0,0,0,8">
+                                                            <TextBlock Text="选择已有累计日"
+                                                                       FontSize="10"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                       Margin="0,0,0,4" />
+                                                            <ItemsControl ItemsSource="{Binding AvailableCountUpsToPin}">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel />
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Button Command="{Binding DataContext.PinExistingCountUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                                CommandParameter="{Binding}"
+                                                                                Style="{StaticResource CompactPillButtonStyle}"
+                                                                                Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                                                Height="24"
+                                                                                Padding="8,0"
+                                                                                Margin="0,0,5,5">
+                                                                            <TextBlock Text="{Binding Title}" FontSize="11" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                                        </Button>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+
+                                                        <TextBlock Text="新建累计日"
+                                                                   FontSize="10"
+                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                   Margin="0,0,0,4" />
+                                                        <Border Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                                BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                                BorderThickness="1"
+                                                                CornerRadius="6"
+                                                                Height="30"
+                                                                Padding="9,0"
+                                                                Margin="0,0,0,7">
+                                                            <Grid>
+                                                                <TextBlock Text="名称（如：考研备考、入学、恋爱）"
+                                                                           FontSize="11.5"
+                                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                           VerticalAlignment="Center"
+                                                                           IsHitTestVisible="False">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding Text.Length, ElementName=QuickCountUpTitleBox}" Value="0">
+                                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                                <TextBox x:Name="QuickCountUpTitleBox"
+                                                                         Text="{Binding QuickCountUpTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Background="Transparent"
+                                                                         BorderThickness="0"
+                                                                         Padding="0"
+                                                                         FontFamily="{StaticResource MicaDeskFontFamily}"
+                                                                         FontSize="12"
+                                                                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                         CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                         VerticalContentAlignment="Center"
+                                                                         KeyDown="OnQuickCountUpKeyDown" />
+                                                            </Grid>
+                                                        </Border>
+
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*" />
+                                                                <ColumnDefinition Width="Auto" />
+                                                            </Grid.ColumnDefinitions>
+                                                            <Border Grid.Column="0"
+                                                                    Background="{DynamicResource ControlFillColorDefaultBrush}"
+                                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="6"
+                                                                    Height="30"
+                                                                    Padding="9,0">
+                                                                <TextBox Text="{Binding QuickCountUpDateInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                                         Background="Transparent"
+                                                                         BorderThickness="0"
+                                                                         Padding="0"
+                                                                         FontFamily="{StaticResource MicaDeskFontFamily}"
+                                                                         FontSize="12"
+                                                                         Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                         CaretBrush="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                         VerticalContentAlignment="Center"
+                                                                         ToolTip="起始日期，如 2024-09-01"
+                                                                         KeyDown="OnQuickCountUpKeyDown" />
+                                                            </Border>
+                                                            <Button Grid.Column="1"
+                                                                    Command="{Binding CreateAndPinCountUpCommand}"
+                                                                    Content="添加"
+                                                                    Style="{StaticResource CompactPillButtonStyle}"
+                                                                    Background="{DynamicResource AccentFillColorDefaultBrush}"
+                                                                    Foreground="White"
+                                                                    Height="30"
+                                                                    Padding="14,0"
+                                                                    Margin="6,0,0,0" />
+                                                        </Grid>
+
+                                                        <TextBlock Text="{Binding QuickCountUpError}"
+                                                                   FontSize="10"
+                                                                   Foreground="#FF6B6B"
+                                                                   Margin="2,4,0,0">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Setter Property="Visibility" Value="Visible" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding QuickCountUpError}" Value="">
+                                                                            <Setter Property="Visibility" Value="Collapsed" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                    </StackPanel>
+                                                </Border>
+                                            </Popup>
+
+                                        <Button Command="{Binding OpenCountUpPickerCommand}"
+                                                Visibility="{Binding HasNoPinnedCountUps, Converter={StaticResource BoolToVis}}"
+                                                FocusVisualStyle="{x:Null}"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Stretch"
+                                                Padding="0">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="EmptySlot"
+                                                            Background="{DynamicResource CardBackgroundFillColorSecondaryBrush}"
+                                                            BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                            BorderThickness="1"
+                                                            CornerRadius="6"
+                                                            Padding="8,5">
+                                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                            <ui:SymbolIcon Symbol="Add16" FontSize="10" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,4,0" />
+                                                            <TextBlock Text="点击添加累计日（最多 2 个）"
+                                                                       FontSize="10.5"
+                                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="EmptySlot" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+
+                                        <ItemsControl ItemsSource="{Binding PinnedCountUps}">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <UniformGrid Rows="1" />
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:PinnedCountUpItem}">
+                                                    <Grid x:Name="CountUpTile" Background="Transparent">
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto" />
+                                                            <ColumnDefinition Width="*" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <Border Grid.Column="0"
+                                                                Width="1"
+                                                                Background="{DynamicResource DividerStrokeColorDefaultBrush}"
+                                                                Margin="10,2,10,2"
+                                                                Visibility="{Binding ShowLeftDivider, Converter={StaticResource BoolToVis}}" />
+
+                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                            <Grid>
+                                                                <TextBlock Text="{Binding Title}"
+                                                                           FontSize="10.5"
+                                                                           FontWeight="Medium"
+                                                                           Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           ToolTip="{Binding StartDateText}"
+                                                                           VerticalAlignment="Center"
+                                                                           Margin="0,0,15,0" />
+                                                                <Button x:Name="UnpinBtn"
+                                                                        Command="{Binding DataContext.UnpinCountUpCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        HorizontalAlignment="Right"
+                                                                        Style="{StaticResource SmallIconButtonStyle}"
+                                                                        Width="14"
+                                                                        Height="14"
+                                                                        Opacity="0"
+                                                                        IsHitTestVisible="False"
+                                                                        ToolTip="从概览移除">
+                                                                    <ui:SymbolIcon Symbol="Dismiss16" FontSize="8.5" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                </Button>
+                                                            </Grid>
+                                                            <Grid Margin="0,1.5,0,0">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                    <ColumnDefinition Width="*" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                                                    <TextBlock Text="{Binding DaysNumberText}"
+                                                                               Style="{StaticResource TabularTextStyle}"
+                                                                               FontSize="14.5"
+                                                                               FontWeight="Bold"
+                                                                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                                               VerticalAlignment="Bottom" />
+                                                                    <TextBlock Text="{Binding UnitLabelText}"
+                                                                               FontSize="9.5"
+                                                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                               Margin="2,0,0,1.5"
+                                                                               VerticalAlignment="Bottom" />
+                                                                </StackPanel>
+                                                                <TextBlock Grid.Column="1"
+                                                                           Text="{Binding SubText}"
+                                                                           Style="{StaticResource TabularTextStyle}"
+                                                                           FontSize="9"
+                                                                           Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           HorizontalAlignment="Right"
+                                                                           VerticalAlignment="Bottom"
+                                                                           Margin="4,0,0,1.5" />
+                                                            </Grid>
+                                                        </StackPanel>
+                                                    </Grid>
+                                                    <DataTemplate.Triggers>
+                                                        <Trigger SourceName="CountUpTile" Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="UnpinBtn" Property="Opacity" Value="1" />
+                                                            <Setter TargetName="UnpinBtn" Property="IsHitTestVisible" Value="True" />
+                                                        </Trigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+
+                    <!-- Tab 1: Schedule -->
+                    <Grid x:Name="Tab1Panel" Visibility="{Binding IsScheduleTabActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <views:ScheduleView x:Name="ScheduleTabView" />
+                    </Grid>
+
+                    <!-- Tab 2: Courses -->
+                    <Grid x:Name="Tab2Panel" Visibility="{Binding IsCoursesTabActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <views:CourseView x:Name="CourseTabView" />
+                    </Grid>
+
+                    <!-- Tab 3: Countdowns & Anniversaries -->
+                    <Grid x:Name="Tab3Panel" Visibility="{Binding IsCountdownTabActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <views:CountdownView x:Name="CountdownTabView" />
+                    </Grid>
+
+                    <!-- Tab 4: Cloud Disk / Server -->
+                    <Grid x:Name="Tab4Panel" Visibility="{Binding IsServerTabActive, Converter={StaticResource BoolToVis}}">
+                        <Grid.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </Grid.RenderTransform>
+                        <views:ServerView x:Name="ServerTabView" />
+                    </Grid>
+                </Grid>
+
+                <!-- Row 2: Shared Bottom Transfer Progress Drawer -->
+                <Border Grid.Row="2"
+                        Visibility="{Binding IsTransferDrawerVisible, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource ChromeBottomBgBrush}"
+                        BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Padding="12,7">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ui:SymbolIcon Grid.Column="0"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                           Margin="0,0,6,0"
+                                           VerticalAlignment="Center">
+                                <ui:SymbolIcon.Style>
+                                    <Style TargetType="ui:SymbolIcon">
+                                        <Setter Property="Symbol" Value="ArrowDownload16" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsTransferUpload}" Value="True">
+                                                <Setter Property="Symbol" Value="ArrowUpload16" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:SymbolIcon.Style>
+                            </ui:SymbolIcon>
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding TransferTitleText}"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{Binding TransferSpeedText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Margin="6,0,4,0"
+                                       VerticalAlignment="Center" />
+                            <Button Grid.Column="3"
+                                    Command="{Binding CancelTransferCommand}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    Width="18"
+                                    Height="18"
+                                    Visibility="{Binding IsTransferActive, Converter={StaticResource BoolToVis}}"
+                                    ToolTip="取消传输">
+                                <ui:SymbolIcon Symbol="Dismiss16" FontSize="10" />
+                            </Button>
+                        </Grid>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <ProgressBar Grid.Column="0"
+                                         Minimum="0"
+                                         Maximum="100"
+                                         Value="{Binding TransferPercent}"
+                                         Height="3"
+                                         VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding TransferPercentText}"
+                                       Style="{StaticResource TabularTextStyle}"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Margin="8,0,0,0"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- Row 3: Dynamic Bottom Tab Bar with smooth sliding active pill -->
+                <Border x:Name="BottomTabBarBorder"
+                        Grid.Row="3"
+                        Height="48"
+                        Opacity="1"
+                        ClipToBounds="True"
+                        Background="{DynamicResource ChromeBottomBgBrush}"
+                        BorderThickness="0,1,0,0"
+                        BorderBrush="{DynamicResource DividerStrokeColorDefaultBrush}"
+                        Padding="6,0"
+                        SizeChanged="OnBottomTabBarSizeChanged">
+                    <Border.RenderTransform>
+                        <TranslateTransform x:Name="BottomTabBarTransform" X="0" Y="0" />
+                    </Border.RenderTransform>
+                    <Grid x:Name="BottomTabTrack" Height="48" VerticalAlignment="Top">
+                        <!-- Sliding active pill indicator -->
+                        <Border x:Name="ActiveTabIndicator"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Height="40"
+                                Width="70"
+                                CornerRadius="8"
+                                Background="{DynamicResource AccentSoftFillBrush}"
+                                BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                                BorderThickness="1"
+                                IsHitTestVisible="False">
+                            <Border.RenderTransform>
+                                <TranslateTransform x:Name="ActiveTabIndicatorTransform" X="0" Y="0" />
+                            </Border.RenderTransform>
+                        </Border>
+
+                        <ItemsControl x:Name="BottomTabItemsControl" ItemsSource="{Binding VisibleTabs}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Rows="1" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:HubTabItem}">
+                                    <Button Command="{Binding DataContext.SelectTabCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource HubDynamicTabButtonStyle}">
+                                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <ui:SymbolIcon FontSize="15.5" HorizontalAlignment="Center">
+                                                <ui:SymbolIcon.Style>
+                                                    <Style TargetType="ui:SymbolIcon">
+                                                        <Setter Property="Symbol" Value="Home20" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding SymbolName}" Value="CalendarLtr20">
+                                                                <Setter Property="Symbol" Value="CalendarLtr20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding SymbolName}" Value="Book20">
+                                                                <Setter Property="Symbol" Value="Book20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding SymbolName}" Value="Timer20">
+                                                                <Setter Property="Symbol" Value="Timer20" />
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding SymbolName}" Value="Cloud20">
+                                                                <Setter Property="Symbol" Value="Cloud20" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </ui:SymbolIcon.Style>
+                                            </ui:SymbolIcon>
+                                            <TextBlock Text="{Binding Title}" FontSize="10" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Button>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Grid>
+                </Border>
+
+                <!-- File Drag-and-Drop Overlay (only when Server module is enabled) -->
+                <Border Grid.RowSpan="4"
+                        Visibility="{Binding IsFileDragOverlayVisible, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource DragOverlayBgBrush}"
+                        Padding="18"
+                        IsHitTestVisible="False">
+                    <Border BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="12"
+                            Background="{DynamicResource AccentSoftFillBrush}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <ui:SymbolIcon Symbol="ArrowUpload24" FontSize="28" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="松开鼠标上传至外接硬盘"
+                                       FontSize="{StaticResource FontSizeSection}"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                                       Margin="0,10,0,4"
+                                       HorizontalAlignment="Center" />
+                            <TextBlock Text="支持多文件与整个文件夹递归上传"
+                                       FontSize="{StaticResource FontSizeMeta}"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </Border>
+                </Border>
+        </Grid>
+    </Border>
+</Window>

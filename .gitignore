@@ -1,0 +1,49 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+publish/
+artifacts/
+
+# Compiled binaries
+*.exe
+*.dll
+*.pdb
+*.so
+*.dylib
+
+# Visual Studio / Rider / VS Code
+.vs/
+.idea/
+.vscode/
+*.user
+*.userosscache
+*.sln.docstates
+*.suo
+*.cache
+*.rsuser
+*.swp
+*.swo
+
+# Local backups & temp
+backup_*/
+*.bak
+*.tmp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# NuGet
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+
+# Secrets / local config
+*.pfx
+*.key
+.env
+.env.*
+appsettings.Local.json
