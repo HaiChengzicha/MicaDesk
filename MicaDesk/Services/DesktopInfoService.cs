@@ -22,6 +22,20 @@ public sealed record PublicNetworkInfo(
     double? Lon,
     string CityName);
 
+public enum WeatherSceneType
+{
+    None,
+    SunnyDay,
+    ClearNight,
+    Cloudy,
+    Overcast,
+    Drizzle,
+    Rain,
+    Thunderstorm,
+    Snow,
+    Fog
+}
+
 public sealed record WeatherSnapshot(
     double TempC,
     double ApparentC,
@@ -29,7 +43,9 @@ public sealed record WeatherSnapshot(
     double MinC,
     string ConditionText,
     string IconSymbolName,
-    string CityName);
+    string CityName,
+    bool IsDay,
+    WeatherSceneType SceneType);
 
 public sealed class DesktopInfoService
 {
@@ -465,7 +481,7 @@ public sealed class DesktopInfoService
             string latStr = lat.ToString("0.####", CultureInfo.InvariantCulture);
             string lonStr = lon.ToString("0.####", CultureInfo.InvariantCulture);
             string url = $"https://api.open-meteo.com/v1/forecast?latitude={latStr}&longitude={lonStr}" +
-                         "&current=temperature_2m,apparent_temperature,weather_code" +
+                         "&current=temperature_2m,apparent_temperature,weather_code,is_day" +
                          "&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1";
 
             using var resp = await Http.GetAsync(url, ct).ConfigureAwait(false);
@@ -481,6 +497,9 @@ public sealed class DesktopInfoService
             }
             double apparent = current.TryGetProperty("apparent_temperature", out var ap) && ap.TryGetDouble(out double apVal) ? apVal : temp;
             int wmoCode = current.TryGetProperty("weather_code", out var wc) && wc.TryGetInt32(out int wcVal) ? wcVal : 0;
+            bool isDay = current.TryGetProperty("is_day", out var idEl) && idEl.TryGetInt32(out int idVal)
+                ? idVal != 0
+                : DateTime.Now.Hour is >= 6 and < 19;
 
             double maxC = temp;
             double minC = temp;
@@ -496,8 +515,8 @@ public sealed class DesktopInfoService
                 }
             }
 
-            var (condition, icon) = MapWmoWeatherCode(wmoCode);
-            return new WeatherSnapshot(temp, apparent, maxC, minC, condition, icon, cityName);
+            var (condition, icon, scene) = MapWmoWeatherCode(wmoCode, isDay);
+            return new WeatherSnapshot(temp, apparent, maxC, minC, condition, icon, cityName, isDay, scene);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -710,20 +729,20 @@ public sealed class DesktopInfoService
         return isp.Length > 10 ? isp[..10] : isp;
     }
 
-    private static (string Condition, string IconSymbol) MapWmoWeatherCode(int code)
+    private static (string Condition, string IconSymbol, WeatherSceneType Scene) MapWmoWeatherCode(int code, bool isDay)
     {
         return code switch
         {
-            0 => ("晴", "WeatherSunny20"),
-            1 => ("大部晴朗", "WeatherPartlyCloudyDay20"),
-            2 => ("多云", "WeatherPartlyCloudyDay20"),
-            3 => ("阴", "WeatherCloudy20"),
-            45 or 48 => ("雾", "WeatherFog20"),
-            51 or 53 or 55 or 56 or 57 => ("毛毛雨", "WeatherRain20"),
-            61 or 63 or 65 or 66 or 67 or 80 or 81 or 82 => ("雨", "WeatherRain20"),
-            71 or 73 or 75 or 77 or 85 or 86 => ("雪", "WeatherSnow20"),
-            95 or 96 or 99 => ("雷阵雨", "WeatherThunderstorm20"),
-            _ => ("多云", "WeatherPartlyCloudyDay20")
+            0 => ("晴", "WeatherSunny20", isDay ? WeatherSceneType.SunnyDay : WeatherSceneType.ClearNight),
+            1 => ("大部晴朗", "WeatherPartlyCloudyDay20", isDay ? WeatherSceneType.SunnyDay : WeatherSceneType.ClearNight),
+            2 => ("多云", "WeatherPartlyCloudyDay20", WeatherSceneType.Cloudy),
+            3 => ("阴", "WeatherCloudy20", WeatherSceneType.Overcast),
+            45 or 48 => ("雾", "WeatherFog20", WeatherSceneType.Fog),
+            51 or 53 or 55 or 56 or 57 => ("毛毛雨", "WeatherRain20", WeatherSceneType.Drizzle),
+            61 or 63 or 65 or 66 or 67 or 80 or 81 or 82 => ("雨", "WeatherRain20", WeatherSceneType.Rain),
+            71 or 73 or 75 or 77 or 85 or 86 => ("雪", "WeatherSnow20", WeatherSceneType.Snow),
+            95 or 96 or 99 => ("雷阵雨", "WeatherThunderstorm20", WeatherSceneType.Thunderstorm),
+            _ => ("多云", "WeatherPartlyCloudyDay20", WeatherSceneType.Cloudy)
         };
     }
 }

@@ -1112,7 +1112,19 @@
                                         <TextBlock Grid.Column="2" Text="{Binding CardWidth, StringFormat='{}{0:0} px'}" Style="{StaticResource TabularTextStyle}" HorizontalAlignment="Right" VerticalAlignment="Center" />
                                     </Grid>
 
-                                    <CheckBox IsChecked="{Binding EnableAnimations, Mode=TwoWay}" Content="启用流畅过渡动画（切换标签滑动、顶/底栏自动收放与按钮微缩反馈）" />
+                                    <CheckBox IsChecked="{Binding EnableAnimations, Mode=TwoWay}" Content="启用流畅过渡动画（切换标签滑动、顶/底栏自动收放与按钮微缩反馈）" Margin="0,0,0,8" />
+                                    <CheckBox IsChecked="{Binding EnableLiveWeatherBackdrop, Mode=TwoWay}" Content="启用实时天气动态背景（收纳静置 20 秒后渲染，展开或被应用遮挡时自动暂停释放资源）" Margin="0,0,0,10" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="110" />
+                                            <ColumnDefinition Width="220" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="天气特效模式" VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <ComboBox Grid.Column="1"
+                                                  ItemsSource="{Binding WeatherBackdropModeOptions}"
+                                                  SelectedIndex="{Binding SelectedWeatherBackdropModeIndex, Mode=TwoWay}"
+                                                  IsEnabled="{Binding EnableLiveWeatherBackdrop}" />
+                                    </Grid>
                                 </StackPanel>
                             </Border>
 

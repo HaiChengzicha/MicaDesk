@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -13,10 +14,35 @@ public static class Win32WindowHelper
     public const int WS_SYSMENU = 0x00080000;
     public const int WS_MINIMIZEBOX = 0x00020000;
     public const int WS_MAXIMIZEBOX = 0x00010000;
+    private const int WS_CAPTION = 0x00C00000;
+    private const int WS_THICKFRAME = 0x00040000;
     public const int WS_EX_TOOLWINDOW = 0x00000080;
     public const int WS_EX_APPWINDOW = 0x00040000;
     public const int WS_EX_NOACTIVATE = 0x08000000;
     public const int WS_EX_TOPMOST = 0x00000008;
+    private const int WS_EX_TRANSPARENT = 0x00000020;
+    private const int WS_EX_LAYERED = 0x00080000;
+    private const uint LWA_ALPHA = 0x00000002;
+    private const uint GW_HWNDPREV = 3;
+    private const int DWMWA_CLOAKED = 14;
+
+    private static readonly HashSet<string> IgnoredOcclusionWindowClasses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Progman",
+        "WorkerW",
+        "SHELLDLL_DefView",
+        "Shell_TrayWnd",
+        "Shell_SecondaryTrayWnd",
+        "Windows.UI.Core.CoreWindow",
+        "EdgeUiInputTopWndClass",
+        "DummyDWMListenerWindow",
+        "ForegroundStaging",
+        "ApplicationManager_DesktopShellWindow",
+        "XamlExplorerHostIslandWindow",
+        "MultitaskingViewFrame",
+        "TaskListThumbnailWnd",
+        "Internet Explorer_Hidden"
+    };
 
     public const int WM_HOTKEY = 0x0312;
     public const int WM_WINDOWPOSCHANGING = 0x0046;
@@ -211,6 +237,30 @@ public static class Win32WindowHelper
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmGetWindowAttribute(IntPtr hwnd, int dwAttribute, out int pvAttribute, int cbAttribute);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr hWnd, uint uCmd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetLayeredWindowAttributes(IntPtr hwnd, out uint pcrKey, out byte pbAlpha, out uint pdwFlags);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
@@ -784,5 +834,121 @@ public static class Win32WindowHelper
             && pt.X <= rect.Right + paddingPx
             && pt.Y >= rect.Top - paddingPx
             && pt.Y <= rect.Bottom + paddingPx;
+    }
+
+    /// <summary>
+    /// Checks whether other visible, uncloaked windows above this window in Z-order cover
+    /// at least <paramref name="thresholdRatio"/> of the window's area (via 4x4 grid sampling).
+    /// </summary>
+    public static bool IsWindowOccluded(Window window, double thresholdRatio = 0.45)
+    {
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero || !IsWindowVisible(handle) || IsIconic(handle))
+        {
+            return true;
+        }
+
+        if (!GetWindowRect(handle, out var targetRect))
+        {
+            return false;
+        }
+
+        int width = targetRect.Right - targetRect.Left;
+        int height = targetRect.Bottom - targetRect.Top;
+        if (width <= 0 || height <= 0)
+        {
+            return true;
+        }
+
+        // 4x4 sample grid (16 points) inside the window bounds to avoid double-counting overlapping windows
+        const int gridN = 4;
+        const int totalPoints = gridN * gridN;
+        int requiredCovered = Math.Max(1, (int)Math.Ceiling(totalPoints * Math.Clamp(thresholdRatio, 0.1, 1.0)));
+        uint coveredMask = 0;
+        int coveredCount = 0;
+
+        IntPtr cur = GetWindow(handle, GW_HWNDPREV);
+        var classBuf = new StringBuilder(128);
+        int safety = 0;
+        while (cur != IntPtr.Zero && safety++ < 100)
+        {
+            if (IsWindowVisible(cur) && !IsIconic(cur))
+            {
+                // Skip DWM-cloaked windows (e.g. UWP background apps / other virtual desktops)
+                if (DwmGetWindowAttribute(cur, DWMWA_CLOAKED, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+                {
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    continue;
+                }
+
+                // Skip tool windows, non-activating overlays, and click-through layered windows
+                long exStyle = GetWindowLongPtr(cur, GWL_EXSTYLE).ToInt64();
+                if ((exStyle & (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE)) != 0 ||
+                    (exStyle & (WS_EX_TRANSPARENT | WS_EX_LAYERED)) == (WS_EX_TRANSPARENT | WS_EX_LAYERED))
+                {
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    continue;
+                }
+
+                // Skip fully transparent layered windows
+                if ((exStyle & WS_EX_LAYERED) != 0 &&
+                    GetLayeredWindowAttributes(cur, out _, out byte alpha, out uint flags) &&
+                    (flags & LWA_ALPHA) != 0 && alpha < 20)
+                {
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    continue;
+                }
+
+                // Skip desktop shell / system host windows (WorkerW, Progman, CoreWindow, etc.)
+                classBuf.Clear();
+                if (GetClassName(cur, classBuf, classBuf.Capacity) > 0 &&
+                    IgnoredOcclusionWindowClasses.Contains(classBuf.ToString()))
+                {
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    continue;
+                }
+
+                // Require a real window title or standard window frame so invisible helper windows are ignored
+                long style = GetWindowLongPtr(cur, GWL_STYLE).ToInt64();
+                if (GetWindowTextLength(cur) == 0 && (style & (WS_CAPTION | WS_THICKFRAME)) == 0)
+                {
+                    cur = GetWindow(cur, GW_HWNDPREV);
+                    continue;
+                }
+
+                if (GetWindowRect(cur, out var r) &&
+                    r.Right > r.Left && r.Bottom > r.Top &&
+                    r.Left < targetRect.Right && r.Right > targetRect.Left &&
+                    r.Top < targetRect.Bottom && r.Bottom > targetRect.Top)
+                {
+                    for (int gy = 0; gy < gridN; gy++)
+                    {
+                        int py = targetRect.Top + (int)((gy + 0.5) * height / gridN);
+                        if (py < r.Top || py >= r.Bottom) continue;
+
+                        for (int gx = 0; gx < gridN; gx++)
+                        {
+                            int bit = gy * gridN + gx;
+                            if ((coveredMask & (1u << bit)) != 0) continue;
+
+                            int px = targetRect.Left + (int)((gx + 0.5) * width / gridN);
+                            if (px >= r.Left && px < r.Right)
+                            {
+                                coveredMask |= 1u << bit;
+                                coveredCount++;
+                                if (coveredCount >= requiredCovered)
+                                {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            cur = GetWindow(cur, GW_HWNDPREV);
+        }
+
+        return false;
     }
 }

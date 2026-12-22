@@ -188,6 +188,30 @@ public partial class StudioViewModel : ObservableObject, IDisposable
     public static string[] CountdownTypeOptions { get; } = ["倒计时", "累计日"];
     public static string[] GlassThemeOptions { get; } = ["暗色透明", "浅色透明"];
     public static string[] GlassDensityOptions { get; } = ["Crystal · 透亮", "Balanced · 均衡", "Deep · 深邃"];
+    public static string[] WeatherBackdropModeOptions { get; } =
+    [
+        "跟随实时天气",
+        "预览：晴天（白天）",
+        "预览：晴朗（夜晚）",
+        "预览：多云",
+        "预览：阴天",
+        "预览：雨天",
+        "预览：雷阵雨",
+        "预览：下雪",
+        "预览：雾天"
+    ];
+    private static readonly string[] WeatherBackdropModeKeys =
+    [
+        "",
+        "SunnyDay",
+        "ClearNight",
+        "Cloudy",
+        "Overcast",
+        "Rain",
+        "Thunderstorm",
+        "Snow",
+        "Fog"
+    ];
 
     private readonly ScheduleViewModel _scheduleViewModel;
     private readonly CourseViewModel _courseViewModel;
@@ -345,6 +369,8 @@ public partial class StudioViewModel : ObservableObject, IDisposable
     [ObservableProperty] private double _glassCornerRadius = 12;
     [ObservableProperty] private double _cardWidth = 368;
     [ObservableProperty] private bool _enableAnimations = true;
+    [ObservableProperty] private bool _enableLiveWeatherBackdrop = true;
+    [ObservableProperty] private int _selectedWeatherBackdropModeIndex;
     [ObservableProperty] private string _selectedAccentHex = "#52C5FF";
 
     // Section 6: System & Backup
@@ -422,6 +448,9 @@ public partial class StudioViewModel : ObservableObject, IDisposable
             GlassCornerRadius = s.GlassCornerRadius;
             CardWidth = s.CardWidth;
             EnableAnimations = s.EnableAnimations;
+            EnableLiveWeatherBackdrop = s.EnableLiveWeatherBackdrop;
+            int modeIdx = Array.FindIndex(WeatherBackdropModeKeys, k => string.Equals(k, s.WeatherBackdropOverride, StringComparison.OrdinalIgnoreCase));
+            SelectedWeatherBackdropModeIndex = modeIdx >= 0 ? modeIdx : 0;
             SelectedAccentHex = s.AccentColorHex;
         }
         finally
@@ -517,6 +546,10 @@ public partial class StudioViewModel : ObservableObject, IDisposable
         s.GlassCornerRadius = Math.Round(Math.Clamp(GlassCornerRadius, 8, 18));
         s.CardWidth = Math.Round(Math.Clamp(CardWidth, 340, 420));
         s.EnableAnimations = EnableAnimations;
+        s.EnableLiveWeatherBackdrop = EnableLiveWeatherBackdrop;
+        s.WeatherBackdropOverride = SelectedWeatherBackdropModeIndex >= 0 && SelectedWeatherBackdropModeIndex < WeatherBackdropModeKeys.Length
+            ? WeatherBackdropModeKeys[SelectedWeatherBackdropModeIndex]
+            : string.Empty;
         s.AccentColorHex = SelectedAccentHex;
         _settingsService.Save();
     }
@@ -526,6 +559,8 @@ public partial class StudioViewModel : ObservableObject, IDisposable
     partial void OnGlassCornerRadiusChanged(double value) => PersistAppearance();
     partial void OnCardWidthChanged(double value) => PersistAppearance();
     partial void OnEnableAnimationsChanged(bool value) => PersistAppearance();
+    partial void OnEnableLiveWeatherBackdropChanged(bool value) => PersistAppearance();
+    partial void OnSelectedWeatherBackdropModeIndexChanged(int value) => PersistAppearance();
 
     private void RebuildAccentSwatches()
     {

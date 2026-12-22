@@ -23,6 +23,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private const double BottomTabBarExpandedHeight = 48;
     private const double OverviewVerticalChromePadding = 20;
     private const double DragThresholdDip = 4.0;
+    private const double WeatherIdleDelaySeconds = 20.0;
 
     private readonly MainViewModel _viewModel;
     private readonly DesktopWidgetViewModel _widgetViewModel;
@@ -33,6 +34,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private readonly SettingsService _settingsService;
     private readonly HotkeyAndStartupService _hotkeyService;
     private readonly DispatcherTimer _scheduleRefreshTimer;
+    private readonly DispatcherTimer _weatherIdleTimer;
+    private readonly DispatcherTimer _weatherOcclusionTimer;
+    private bool _isSessionLocked;
+    private bool _isWeatherIdleElapsed;
 
     private enum HubVisualState
     {
@@ -73,6 +78,8 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private double _animTargetTopBarH;
     private double _animStartBotBarH;
     private double _animTargetBotBarH;
+    private double _animStartDetailScale;
+    private double _animTargetDetailScale;
     private double _animStartHeight;
     private double _animTargetHeight;
     private double _animStartTop;
@@ -228,6 +235,38 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
             }
         };
 
+        _weatherIdleTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromSeconds(WeatherIdleDelaySeconds)
+        };
+        _weatherIdleTimer.Tick += (_, _) =>
+        {
+            _weatherIdleTimer.Stop();
+            _isWeatherIdleElapsed = true;
+            SyncWeatherBackdropLifecycle();
+        };
+
+        _weatherOcclusionTimer = new DispatcherTimer(DispatcherPriority.Background)
+        {
+            Interval = TimeSpan.FromMilliseconds(1500)
+        };
+        _weatherOcclusionTimer.Tick += (_, _) => CheckWeatherBackdropOcclusion();
+
+        _widgetViewModel.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(DesktopWidgetViewModel.CurrentWeatherScene) or nameof(DesktopWidgetViewModel.IsWeatherDay))
+            {
+                if (WeatherBackdrop.IsActive)
+                {
+                    WeatherBackdrop.UpdateSceneIfRunning(ResolveEffectiveWeatherScene(), ResolveEffectiveIsDay(), IsLightGlassTheme());
+                }
+                else
+                {
+                    SyncWeatherBackdropLifecycle();
+                }
+            }
+        };
+
         SourceInitialized += OnSourceInitialized;
         Loaded += (_, _) =>
         {
@@ -271,6 +310,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         };
 
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
     }
 
     private void OnSettingsChanged()
@@ -280,6 +320,11 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         {
             bool visualChanged = ApplyAppearanceFromSettings();
             SyncActiveTabBackgroundPolling();
+            if (WeatherBackdrop.IsActive)
+            {
+                WeatherBackdrop.UpdateSceneIfRunning(ResolveEffectiveWeatherScene(), ResolveEffectiveIsDay(), IsLightGlassTheme());
+            }
+            SyncWeatherBackdropLifecycle();
             if (visualChanged && IsLoaded && !_transitionActive && !_isDragging && _viewModel.IsOverviewTabActive)
             {
                 AnimateHeightForActiveTab();
@@ -351,6 +396,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         _courseViewModel.SetLiveUpdatesActive(false);
         _scheduleRefreshTimer.Stop();
         _deactivateTimer.Stop();
+        _weatherIdleTimer.Stop();
+        _weatherOcclusionTimer.Stop();
+        _isWeatherIdleElapsed = false;
+        WeatherBackdrop.StopAndFadeOut(immediate: true);
         StopUnifiedTransition();
         SyncActiveTabBackgroundPolling();
         Hide();
@@ -577,6 +626,11 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         if (shouldShowTop)
         {
             _pendingReturnToDesktopBottom = false;
+            // Immediately pause & fade out live weather when expanding for interaction
+            _weatherIdleTimer.Stop();
+            _weatherOcclusionTimer.Stop();
+            _isWeatherIdleElapsed = false;
+            WeatherBackdrop.StopAndFadeOut(immediate: false);
         }
 
         TopBarBorder.IsHitTestVisible = shouldShowTop;
@@ -597,6 +651,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
             {
                 ApplyHeightImmediateForActiveTab();
             }
+            SyncWeatherBackdropLifecycle();
             return;
         }
 
@@ -605,20 +660,23 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         // Capture actual current chrome visuals BEFORE switching state so rapid reversals never snap
         double curTopOp = TopBarBorder.Opacity;
         double curBotOp = BottomTabBarBorder.Opacity;
-        double curRefreshOp = WeatherRefreshButton.Opacity;
+        double curDetailOp = WeatherDetailsPanel.Opacity;
         double curTopH = double.IsNaN(TopBarBorder.Height) ? TopBarBorder.ActualHeight : TopBarBorder.Height;
         double curBotH = double.IsNaN(BottomTabBarBorder.Height) ? BottomTabBarBorder.ActualHeight : BottomTabBarBorder.Height;
+        double curDetailScale = _visualState == HubVisualState.Compact ? 0.0 : WeatherDetailsScale.ScaleY;
 
         // Clear any leftover WPF storyboards on chrome elements (unified clock owns them exclusively)
         ClearChromeAnimations();
 
         _fadeStartTopBarOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curTopOp;
         _fadeStartBottomBarOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curBotOp;
-        _fadeStartDetailOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curRefreshOp;
+        _fadeStartDetailOp = _visualState == HubVisualState.Compact && shouldShowTop ? 0.0 : curDetailOp;
         _animStartTopBarH = curTopH;
         _animTargetTopBarH = shouldShowTop ? TopBarExpandedHeight : 0.0;
         _animStartBotBarH = curBotH;
         _animTargetBotBarH = shouldShowBottom ? BottomTabBarExpandedHeight : 0.0;
+        _animStartDetailScale = curDetailScale;
+        _animTargetDetailScale = shouldShowTop ? 1.0 : 0.0;
 
         if (shouldShowTop)
         {
@@ -629,16 +687,33 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
             TopBarBorder.Opacity = _fadeStartTopBarOp;
             BottomTabBarBorder.Opacity = _fadeStartBottomBarOp;
-            WeatherRefreshButton.Opacity = _fadeStartDetailOp;
-            _widgetViewModel.IsHubExpanded = true;
+            SetExpandedDetailsOpacity(_fadeStartDetailOp);
 
+            // Measure exact expanded height with ScaleY=1 before resetting to curDetailScale (zero Frame-0 jump!)
+            _widgetViewModel.IsHubExpanded = true;
+            SetExpandedDetailsScale(1.0);
+            if (_viewModel.IsOverviewTabActive)
+            {
+                OverviewContentStack.InvalidateMeasure();
+                OverviewContentStack.UpdateLayout();
+            }
             PrepareHeightEndpoints();
+            SetExpandedDetailsScale(_animStartDetailScale);
+
             StartUnifiedTransition(HubVisualState.Expanding, durationMs: 210.0);
         }
         else
         {
-            _widgetViewModel.IsHubExpanded = false;
+            // Measure exact compact height with ScaleY=0 before restoring curDetailScale (zero Frame-0 jump!)
+            SetExpandedDetailsScale(0.0);
+            if (_viewModel.IsOverviewTabActive)
+            {
+                OverviewContentStack.InvalidateMeasure();
+                OverviewContentStack.UpdateLayout();
+            }
             PrepareHeightEndpoints(desiredTopOverride: _preExpandTop);
+            SetExpandedDetailsScale(_animStartDetailScale);
+
             StartUnifiedTransition(HubVisualState.Collapsing, durationMs: 190.0);
             _heightResizeActive = true;
         }
@@ -672,6 +747,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         BottomTabBarBorder.Opacity = (expanded && showBottom) ? 1.0 : 0.0;
         BottomTabBarTransform.Y = 0;
         ContentAreaTransform.Y = 0;
+        SetExpandedDetailsScale(expanded ? 1.0 : 0.0);
         SetExpandedDetailsOpacityImmediate(expanded ? 1.0 : 0.0);
     }
 
@@ -734,12 +810,13 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         if (_visualState == HubVisualState.Expanding)
         {
-            // Single continuous smooth unfold: TopBar + BottomTabBar + Window Height in lockstep (zero internal layout shift)
+            // Single continuous smooth unfold: TopBar + BottomTabBar + Detail ScaleY + Window Height in lockstep
             double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
             double ease = EaseOutCubic(t);
 
             TopBarBorder.Height = Lerp(_animStartTopBarH, _animTargetTopBarH, ease);
             BottomTabBarBorder.Height = Lerp(_animStartBotBarH, _animTargetBotBarH, ease);
+            SetExpandedDetailsScale(Lerp(_animStartDetailScale, _animTargetDetailScale, ease));
 
             _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
             _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
@@ -755,7 +832,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
                 BottomTabBarTransform.Y = 4.0 * (1.0 - opEase);
             }
 
-            WeatherRefreshButton.Opacity = Lerp(_fadeStartDetailOp, 0.68, opEase);
+            SetExpandedDetailsOpacity(Lerp(_fadeStartDetailOp, 1.0, opEase));
 
             if (t >= 1.0)
             {
@@ -764,17 +841,18 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         }
         else if (_visualState == HubVisualState.Collapsing)
         {
-            // Single continuous smooth fold: chrome bars fade & retract in lockstep with window height (zero phase-switch snap)
+            // Single continuous smooth fold: chrome bars + detail headers fade & retract smoothly in lockstep
             double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
             double ease = EaseOutCubic(t);
             double invOp = 1.0 - EaseOutCubic(Math.Clamp(elapsed / (_transitionDurationMs * 0.65), 0.0, 1.0));
 
             TopBarBorder.Opacity = _fadeStartTopBarOp * invOp;
             BottomTabBarBorder.Opacity = _fadeStartBottomBarOp * invOp;
-            WeatherRefreshButton.Opacity = _fadeStartDetailOp * invOp;
+            SetExpandedDetailsOpacity(_fadeStartDetailOp * invOp);
 
             TopBarBorder.Height = Lerp(_animStartTopBarH, 0.0, ease);
             BottomTabBarBorder.Height = Lerp(_animStartBotBarH, 0.0, ease);
+            SetExpandedDetailsScale(Lerp(_animStartDetailScale, 0.0, ease));
 
             _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
             _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
@@ -842,6 +920,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         if (_isPreviewOpen) HubBoundsChanged?.Invoke();
 
         FlushPendingReturnToDesktopBottom();
+        SyncWeatherBackdropLifecycle();
     }
 
     private static double EaseOutCubic(double t) => 1.0 - Math.Pow(1.0 - t, 3.0);
@@ -849,8 +928,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
     private UIElement[] GetExpandedDetailElements() =>
     [
-        WeatherConditionTextBlock,
-        WeatherRangeTextBlock,
+        WeatherDetailsPanel,
         WeatherRefreshButton,
         CoursesHeaderGrid,
         TasksHeaderGrid,
@@ -858,15 +936,35 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         CountUpsHeaderGrid
     ];
 
+    private void SetExpandedDetailsScale(double scaleY)
+    {
+        double clamped = Math.Clamp(scaleY, 0.0, 1.0);
+        WeatherDetailsScale.ScaleY = clamped;
+        WeatherRefreshScale.ScaleY = clamped;
+        CoursesHeaderScale.ScaleY = clamped;
+        TasksHeaderScale.ScaleY = clamped;
+        HolidayHeaderScale.ScaleY = clamped;
+        CountUpsHeaderScale.ScaleY = clamped;
+    }
+
+    private void SetExpandedDetailsOpacity(double opacity)
+    {
+        double clamped = Math.Clamp(opacity, 0.0, 1.0);
+        WeatherDetailsPanel.Opacity = clamped;
+        WeatherRefreshButton.Opacity = clamped * 0.68;
+        CoursesHeaderGrid.Opacity = clamped;
+        TasksHeaderGrid.Opacity = clamped;
+        HolidayHeaderPanel.Opacity = clamped;
+        CountUpsHeaderGrid.Opacity = clamped;
+    }
+
     private void SetExpandedDetailsOpacityImmediate(double opacity)
     {
         foreach (var el in GetExpandedDetailElements())
         {
             el.BeginAnimation(OpacityProperty, null);
-            el.Opacity = ReferenceEquals(el, WeatherRefreshButton)
-                ? (opacity >= 0.99 ? 0.68 : 0.0)
-                : 1.0;
         }
+        SetExpandedDetailsOpacity(opacity);
         OverviewCoursesSection.BeginAnimation(OpacityProperty, null);
         OverviewCoursesSection.Opacity = 1.0;
         OverviewTasksSection.BeginAnimation(OpacityProperty, null);
@@ -992,11 +1090,15 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         _widgetViewModel.StopUpdates();
         _courseViewModel.SetLiveUpdatesActive(false);
         _scheduleRefreshTimer.Stop();
+        _weatherIdleTimer.Stop();
+        _weatherOcclusionTimer.Stop();
+        WeatherBackdrop.StopAndFadeOut(immediate: true);
         _serverViewModel.SetMonitoringActive(false);
         _countdownViewModel.SetLiveTickActive(false);
         _hotkeyService.UnregisterToggleHotkey();
         _settingsService.SettingsChanged -= OnSettingsChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
         _hwndSource?.RemoveHook(WndProc);
         Close();
     }
@@ -1017,7 +1119,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private bool ApplyAppearanceFromSettings()
     {
         var s = _settingsService.Current;
-        string signature = $"{s.GlassTheme}|{s.GlassOpacityPreset}|{s.AccentColorHex}|{s.CardWidth:0.#}|{string.Join(",", s.OverviewSectionOrder)}|{s.WidgetShowWeather}|{s.WidgetShowCourses}|{s.WidgetShowTodayTasks}|{s.WidgetShowNetwork}|{s.WidgetShowHolidays}|{s.WidgetShowCountUps}";
+        string signature = $"{s.GlassTheme}|{s.GlassOpacityPreset}|{s.AccentColorHex}|{s.CardWidth:0.#}|{string.Join(",", s.OverviewSectionOrder)}|{s.WidgetShowWeather}|{s.WidgetShowCourses}|{s.WidgetShowTodayTasks}|{s.WidgetShowNetwork}|{s.WidgetShowHolidays}|{s.WidgetShowCountUps}|{s.EnableLiveWeatherBackdrop}|{s.WeatherBackdropOverride}";
         if (_glassVisualInitialized && string.Equals(signature, _lastAppearanceSignature, StringComparison.Ordinal))
         {
             return false;
@@ -1337,6 +1439,141 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         _serverViewModel.SetMonitoringActive(visible && sServer && _viewModel.IsServerTabActive);
         _countdownViewModel.SetLiveTickActive(visible && _viewModel.IsCountdownTabActive);
         _courseViewModel.SetLiveUpdatesActive(coursesNeeded);
+    }
+
+    private bool IsLightGlassTheme() =>
+        string.Equals(_settingsService.Current.GlassTheme, "Light", StringComparison.OrdinalIgnoreCase);
+
+    private bool ResolveEffectiveIsDay()
+    {
+        var scene = ResolveEffectiveWeatherScene();
+        if (scene == WeatherSceneType.SunnyDay) return true;
+        if (scene == WeatherSceneType.ClearNight) return false;
+        return _widgetViewModel.IsWeatherDay;
+    }
+
+    private WeatherSceneType ResolveEffectiveWeatherScene()
+    {
+        var s = _settingsService.Current;
+        if (!s.EnableLiveWeatherBackdrop)
+        {
+            return WeatherSceneType.None;
+        }
+
+        if (!string.IsNullOrWhiteSpace(s.WeatherBackdropOverride) &&
+            Enum.TryParse<WeatherSceneType>(s.WeatherBackdropOverride, ignoreCase: true, out var overrideScene) &&
+            overrideScene != WeatherSceneType.None)
+        {
+            return overrideScene;
+        }
+
+        return _widgetViewModel.CurrentWeatherScene;
+    }
+
+    private void SyncWeatherBackdropLifecycle()
+    {
+        var scene = ResolveEffectiveWeatherScene();
+        bool eligible = IsVisible
+                        && IsLoaded
+                        && !_isSessionLocked
+                        && scene != WeatherSceneType.None
+                        && _viewModel.IsOverviewTabActive
+                        && !_isTopBarVisible
+                        && !_isUserInteracting
+                        && !_isDragging
+                        && !_isPointerDownForDrag
+                        && _activePopupCount == 0
+                        && !_isPreviewOpen;
+
+        if (!eligible)
+        {
+            _weatherIdleTimer.Stop();
+            _weatherOcclusionTimer.Stop();
+            _isWeatherIdleElapsed = false;
+            WeatherBackdrop.StopAndFadeOut(immediate: !IsVisible || _isSessionLocked);
+            return;
+        }
+
+        if (!_isWeatherIdleElapsed)
+        {
+            bool isPreviewOverride = !string.IsNullOrWhiteSpace(_settingsService.Current.WeatherBackdropOverride);
+            var desiredInterval = TimeSpan.FromSeconds(isPreviewOverride ? 1.5 : WeatherIdleDelaySeconds);
+            if (_weatherIdleTimer.Interval != desiredInterval)
+            {
+                _weatherIdleTimer.Interval = desiredInterval;
+                if (_weatherIdleTimer.IsEnabled)
+                {
+                    _weatherIdleTimer.Stop();
+                }
+            }
+            if (!_weatherIdleTimer.IsEnabled)
+            {
+                _weatherIdleTimer.Start();
+            }
+            return;
+        }
+
+        if (!_weatherOcclusionTimer.IsEnabled)
+        {
+            _weatherOcclusionTimer.Start();
+        }
+
+        CheckWeatherBackdropOcclusion();
+    }
+
+    private void CheckWeatherBackdropOcclusion()
+    {
+        if (!_isWeatherIdleElapsed || !IsVisible || _isSessionLocked || _isTopBarVisible || _isUserInteracting)
+        {
+            _weatherOcclusionTimer.Stop();
+            WeatherBackdrop.StopAndFadeOut(immediate: true);
+            return;
+        }
+
+        var scene = ResolveEffectiveWeatherScene();
+        if (scene == WeatherSceneType.None)
+        {
+            _weatherOcclusionTimer.Stop();
+            WeatherBackdrop.StopAndFadeOut(immediate: true);
+            return;
+        }
+
+        bool occluded = Win32WindowHelper.IsWindowOccluded(this, thresholdRatio: 0.45);
+        if (occluded)
+        {
+            if (WeatherBackdrop.IsActive)
+            {
+                WeatherBackdrop.StopAndFadeOut(immediate: true);
+            }
+        }
+        else
+        {
+            if (!WeatherBackdrop.IsActive)
+            {
+                WeatherBackdrop.Start(scene, ResolveEffectiveIsDay(), IsLightGlassTheme());
+            }
+            else
+            {
+                WeatherBackdrop.UpdateSceneIfRunning(scene, ResolveEffectiveIsDay(), IsLightGlassTheme());
+            }
+        }
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect)
+            {
+                _isSessionLocked = true;
+                SyncWeatherBackdropLifecycle();
+            }
+            else if (e.Reason is SessionSwitchReason.SessionUnlock or SessionSwitchReason.ConsoleConnect or SessionSwitchReason.RemoteConnect)
+            {
+                _isSessionLocked = false;
+                SyncWeatherBackdropLifecycle();
+            }
+        });
     }
 
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)

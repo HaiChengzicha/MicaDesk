@@ -82,6 +82,10 @@ public sealed class AppSettings
 
     public bool EnableAnimations { get; set; } = true;
 
+    public bool EnableLiveWeatherBackdrop { get; set; } = true;
+
+    public string WeatherBackdropOverride { get; set; } = string.Empty;
+
     public string WeatherCity { get; set; } = string.Empty;
 
     public double? CachedWeatherLat { get; set; }
@@ -157,6 +161,7 @@ public sealed class AppSettings
         PinnedCountUpIds ??= [];
         PinnedCountdownId ??= string.Empty;
         WeatherCity ??= string.Empty;
+        WeatherBackdropOverride ??= string.Empty;
         CachedWeatherCityName ??= string.Empty;
         ToggleHotkey = string.IsNullOrWhiteSpace(ToggleHotkey) ? "Alt+Q" : ToggleHotkey;
     }

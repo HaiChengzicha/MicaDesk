@@ -177,6 +177,12 @@ public partial class DesktopWidgetViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _weatherIconSymbol = "WeatherPartlyCloudyDay20";
 
+    [ObservableProperty]
+    private WeatherSceneType _currentWeatherScene = WeatherSceneType.None;
+
+    [ObservableProperty]
+    private bool _isWeatherDay = DateTime.Now.Hour is >= 6 and < 19;
+
     // Network & IP block
     [ObservableProperty]
     private string _networkTypeLabel = "检测网络中...";
@@ -586,6 +592,8 @@ public partial class DesktopWidgetViewModel : ObservableObject, IDisposable
                                 : $"{weather.ConditionText} · {weather.CityName}";
                             WeatherRangeText = $"{weather.MaxC:0}° / {weather.MinC:0}° · 体感 {weather.ApparentC:0}°";
                             WeatherIconSymbol = weather.IconSymbolName;
+                            IsWeatherDay = weather.IsDay;
+                            CurrentWeatherScene = weather.SceneType;
                         }
                     }
                     else if (TemperatureText == "--°")

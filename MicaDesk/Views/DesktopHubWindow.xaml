@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+        xmlns:controls="clr-namespace:MicaDesk.Controls"
         xmlns:views="clr-namespace:MicaDesk.Views"
         xmlns:vm="clr-namespace:MicaDesk.ViewModels"
         Title="MicaDesk"
@@ -151,6 +152,11 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
+                <!-- Full-card live weather atmospheric backdrop (starts after 20s in compact resting state) -->
+                <controls:WeatherBackdropControl x:Name="WeatherBackdrop"
+                                                 Grid.RowSpan="4"
+                                                 IsHitTestVisible="False" />
+
                 <!-- Row 0: Option B Ultra-Minimal Auto-Hiding Top Bar (only MicaDesk + Studio icon, zero divider) -->
                 <Border x:Name="TopBarBorder"
                         Grid.Row="0"
@@ -255,24 +261,30 @@
                                             </ui:SymbolIcon>
                                         </StackPanel>
 
-                                        <TextBlock x:Name="WeatherConditionTextBlock"
-                                                   Text="{Binding WeatherConditionText}"
-                                                   FontSize="{StaticResource FontSizeBody}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   Margin="0,3,0,0" />
-                                        <TextBlock x:Name="WeatherRangeTextBlock"
-                                                   Text="{Binding WeatherRangeText}"
-                                                   Style="{StaticResource TabularTextStyle}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   Margin="0,2,0,0" />
+                                        <StackPanel x:Name="WeatherDetailsPanel"
+                                                    Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <StackPanel.LayoutTransform>
+                                                <ScaleTransform x:Name="WeatherDetailsScale" ScaleY="1" />
+                                            </StackPanel.LayoutTransform>
+                                            <TextBlock x:Name="WeatherConditionTextBlock"
+                                                       Text="{Binding WeatherConditionText}"
+                                                       FontSize="{StaticResource FontSizeBody}"
+                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,3,0,0" />
+                                            <TextBlock x:Name="WeatherRangeTextBlock"
+                                                       Text="{Binding WeatherRangeText}"
+                                                       Style="{StaticResource TabularTextStyle}"
+                                                       FontSize="{StaticResource FontSizeMeta}"
+                                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
                                     </StackPanel>
 
                                     <StackPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Button x:Name="WeatherRefreshButton"
                                                 Command="{Binding RefreshAllCommand}"
-                                                IsHitTestVisible="{Binding IsHubExpanded}"
+                                                Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
                                                 Style="{StaticResource SmallIconButtonStyle}"
                                                 Width="22"
                                                 Height="22"
@@ -280,6 +292,9 @@
                                                 Opacity="0.68"
                                                 Margin="0,0,0,3"
                                                 ToolTip="刷新天气与网络">
+                                            <Button.LayoutTransform>
+                                                <ScaleTransform x:Name="WeatherRefreshScale" ScaleY="1" />
+                                            </Button.LayoutTransform>
                                             <ui:SymbolIcon Symbol="ArrowSync16" FontSize="12" />
                                         </Button>
 
@@ -307,7 +322,11 @@
                                         MouseLeftButtonUp="OnOverviewCoursesCardClicked">
                                     <StackPanel>
                                         <Grid x:Name="CoursesHeaderGrid"
-                                              Margin="0,0,0,4">
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <Grid.LayoutTransform>
+                                                <ScaleTransform x:Name="CoursesHeaderScale" ScaleY="1" />
+                                            </Grid.LayoutTransform>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <ui:SymbolIcon Symbol="Book20"
                                                                FontSize="12"
@@ -404,7 +423,11 @@
                                         Margin="0,0,0,8">
                                     <StackPanel>
                                         <Grid x:Name="TasksHeaderGrid"
-                                              Margin="0,0,0,4">
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <Grid.LayoutTransform>
+                                                <ScaleTransform x:Name="TasksHeaderScale" ScaleY="1" />
+                                            </Grid.LayoutTransform>
                                             <TextBlock Text="今日重点"
                                                        FontSize="10.5"
                                                        FontWeight="SemiBold"
@@ -676,9 +699,13 @@
                                             </Grid.RowDefinitions>
                                             <StackPanel x:Name="HolidayHeaderPanel"
                                                         Grid.Row="0"
+                                                        Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}"
                                                         Orientation="Horizontal"
                                                         VerticalAlignment="Center"
                                                         Margin="0,0,0,4">
+                                                <StackPanel.LayoutTransform>
+                                                    <ScaleTransform x:Name="HolidayHeaderScale" ScaleY="1" />
+                                                </StackPanel.LayoutTransform>
                                                 <ui:SymbolIcon Symbol="CalendarStar20"
                                                                FontSize="11.5"
                                                                Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
@@ -729,7 +756,11 @@
                                         Margin="0,0,0,4">
                                     <StackPanel>
                                         <Grid x:Name="CountUpsHeaderGrid"
-                                              Margin="0,0,0,4">
+                                              Margin="0,0,0,4"
+                                              Visibility="{Binding IsHubExpanded, Converter={StaticResource BoolToVis}}">
+                                            <Grid.LayoutTransform>
+                                                <ScaleTransform x:Name="CountUpsHeaderScale" ScaleY="1" />
+                                            </Grid.LayoutTransform>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                 <ui:SymbolIcon Symbol="Clock16"
                                                                FontSize="10.5"

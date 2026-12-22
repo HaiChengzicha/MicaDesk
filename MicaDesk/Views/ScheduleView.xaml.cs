@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using MicaDesk.Helpers;
@@ -9,8 +10,12 @@ namespace MicaDesk.Views;
 
 public partial class ScheduleView : UserControl
 {
+    private const string OverdueDragFormat = "MicaDesk.OverdueScheduleId";
+
     private IPopupGuardHost? _activeGuardHost;
     private int _openPopupCount;
+    private Point _dragStartPoint;
+    private ScheduleEntryViewModel? _pendingDragEntry;
 
     public ScheduleView()
     {
@@ -86,6 +91,136 @@ public partial class ScheduleView : UserControl
                 }
             }, System.Windows.Threading.DispatcherPriority.Input);
         }
+    }
+
+    private void OnScheduleRowMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        _pendingDragEntry = null;
+        if (e.OriginalSource is DependencyObject dep && IsInteractiveChild(dep))
+        {
+            return;
+        }
+
+        if (sender is FrameworkElement { DataContext: ScheduleEntryViewModel entry } && entry.IsOverduePastDay)
+        {
+            _dragStartPoint = e.GetPosition(this);
+            _pendingDragEntry = entry;
+        }
+    }
+
+    private void OnScheduleRowMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_pendingDragEntry == null || e.LeftButton != MouseButtonState.Pressed)
+        {
+            _pendingDragEntry = null;
+            return;
+        }
+
+        var pos = e.GetPosition(this);
+        if (Math.Abs(pos.X - _dragStartPoint.X) < 6 && Math.Abs(pos.Y - _dragStartPoint.Y) < 6)
+        {
+            return;
+        }
+
+        var entry = _pendingDragEntry;
+        _pendingDragEntry = null;
+        if (DataContext is not ScheduleViewModel vm || !entry.IsOverduePastDay) return;
+
+        vm.IsDraggingOverdueItem = true;
+        try
+        {
+            var data = new DataObject(OverdueDragFormat, entry.Id);
+            DragDrop.DoDragDrop((DependencyObject)sender, data, DragDropEffects.Move);
+        }
+        finally
+        {
+            vm.IsDraggingOverdueItem = false;
+            vm.IsPlaceholderDropHighlighted = false;
+            foreach (var g in vm.ScheduleGroups)
+            {
+                g.IsDropTargetHighlighted = false;
+            }
+        }
+    }
+
+    private void OnTodayGroupDragOver(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ScheduleGroupViewModel { IsTodayGroup: true } group } &&
+            e.Data.GetDataPresent(OverdueDragFormat))
+        {
+            e.Effects = DragDropEffects.Move;
+            group.IsDropTargetHighlighted = true;
+            e.Handled = true;
+        }
+    }
+
+    private void OnTodayGroupDragLeave(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ScheduleGroupViewModel group })
+        {
+            group.IsDropTargetHighlighted = false;
+        }
+    }
+
+    private void OnTodayGroupDrop(object sender, DragEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: ScheduleGroupViewModel { IsTodayGroup: true } group })
+        {
+            group.IsDropTargetHighlighted = false;
+            if (e.Data.GetDataPresent(OverdueDragFormat) &&
+                e.Data.GetData(OverdueDragFormat) is string id &&
+                DataContext is ScheduleViewModel vm)
+            {
+                vm.RescheduleToToday(id);
+                e.Handled = true;
+            }
+        }
+    }
+
+    private void OnTodayPlaceholderDragOver(object sender, DragEventArgs e)
+    {
+        if (e.Data.GetDataPresent(OverdueDragFormat) && DataContext is ScheduleViewModel vm)
+        {
+            e.Effects = DragDropEffects.Move;
+            vm.IsPlaceholderDropHighlighted = true;
+            e.Handled = true;
+        }
+    }
+
+    private void OnTodayPlaceholderDragLeave(object sender, DragEventArgs e)
+    {
+        if (DataContext is ScheduleViewModel vm)
+        {
+            vm.IsPlaceholderDropHighlighted = false;
+        }
+    }
+
+    private void OnTodayPlaceholderDrop(object sender, DragEventArgs e)
+    {
+        if (DataContext is ScheduleViewModel vm)
+        {
+            vm.IsPlaceholderDropHighlighted = false;
+            if (e.Data.GetDataPresent(OverdueDragFormat) &&
+                e.Data.GetData(OverdueDragFormat) is string id)
+            {
+                vm.RescheduleToToday(id);
+                e.Handled = true;
+            }
+        }
+    }
+
+    private static bool IsInteractiveChild(DependencyObject source)
+    {
+        var cur = source;
+        while (cur != null)
+        {
+            if (cur is ButtonBase or TextBoxBase)
+            {
+                return true;
+            }
+            cur = VisualTreeHelper.GetParent(cur);
+        }
+        return false;
     }
 
     private static T? FindAncestor<T>(DependencyObject start, string name) where T : FrameworkElement

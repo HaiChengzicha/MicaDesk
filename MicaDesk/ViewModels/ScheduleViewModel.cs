@@ -82,6 +82,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
     public string Title => Model.Title;
     public bool IsDdl => Model.IsDdl;
     public bool IsPendingDdl => Model.IsDdl && !Done;
+    public bool IsOverduePastDay => !Done && Model.Date < DateOnly.FromDateTime(DateTime.Today);
     public bool IsOverduePending { get; }
     public string CountdownText { get; }
     public string TooltipText { get; }
@@ -249,11 +250,15 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
     }
 }
 
-public sealed class ScheduleGroupViewModel
+public sealed partial class ScheduleGroupViewModel : ObservableObject
 {
     public string Header { get; init; } = string.Empty;
     public bool ShowHeader { get; init; } = true;
+    public bool IsTodayGroup { get; init; }
     public ObservableCollection<ScheduleEntryViewModel> Items { get; } = [];
+
+    [ObservableProperty]
+    private bool _isDropTargetHighlighted;
 }
 
 public partial class ScheduleViewModel : ObservableObject
@@ -317,6 +322,19 @@ public partial class ScheduleViewModel : ObservableObject
 
     [ObservableProperty]
     private string _emptyStateText = "未来三周暂无日程，在上方输入后按回车添加";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTodayDropPlaceholder))]
+    private bool _isDraggingOverdueItem;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowTodayDropPlaceholder))]
+    private bool _hasTodayGroup;
+
+    [ObservableProperty]
+    private bool _isPlaceholderDropHighlighted;
+
+    public bool ShowTodayDropPlaceholder => IsDraggingOverdueItem && !HasTodayGroup && !IsDateFiltered;
 
     public bool IsDateFiltered => SelectedFilterDate.HasValue;
 
@@ -692,6 +710,32 @@ public partial class ScheduleViewModel : ObservableObject
         return true;
     }
 
+    public bool RescheduleToToday(string id)
+    {
+        var target = _allItems.FirstOrDefault(x => x.Id == id);
+        if (target == null)
+        {
+            return false;
+        }
+
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        _today = today;
+        if (target.Date == today)
+        {
+            return false;
+        }
+
+        target.Date = today;
+        target.SnoozeUntil = null;
+        target.NotifiedOneDay = false;
+        target.NotifiedOneHour = false;
+
+        _storageService.SaveAll(_allItems);
+        RebuildAll();
+        SchedulesMutated?.Invoke();
+        return true;
+    }
+
     private void OnEntryToggleDone(ScheduleEntryViewModel entry)
     {
         if (entry.Done)
@@ -851,6 +895,7 @@ public partial class ScheduleViewModel : ObservableObject
             }
 
             IsEmptyList = filtered.Count == 0;
+            HasTodayGroup = false;
             EmptyStateText = $"{targetDate:yyyy-MM-dd} 暂无日程，可直接在上方输入添加";
             return;
         }
@@ -862,6 +907,7 @@ public partial class ScheduleViewModel : ObservableObject
         AddGroupIfNonEmpty("未来三周", _allItems.Where(x => x.Date > tomorrow && x.Date <= threeWeekEnd), now);
         AddGroupIfNonEmpty("更晚", _allItems.Where(x => x.Date > threeWeekEnd), now);
 
+        HasTodayGroup = ScheduleGroups.Any(g => g.IsTodayGroup);
         IsEmptyList = ScheduleGroups.Count == 0;
         EmptyStateText = "未来三周暂无日程，在上方输入后按回车添加";
     }
@@ -877,7 +923,8 @@ public partial class ScheduleViewModel : ObservableObject
         var group = new ScheduleGroupViewModel
         {
             Header = header,
-            ShowHeader = true
+            ShowHeader = true,
+            IsTodayGroup = string.Equals(header, "今天", StringComparison.Ordinal)
         };
 
         foreach (var item in sorted)
