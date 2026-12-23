@@ -1,4 +1,4 @@
-# MicaDesk 3.0
+# MicaDesk 1.0
 
 面向学生的轻量模块化 Windows 11 半透明桌面工作台（原生 `.NET 8` / `WPF`，零 `WebView2` 常驻，基于 MIT 协议开源）。
 
