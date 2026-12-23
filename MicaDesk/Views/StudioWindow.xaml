@@ -213,7 +213,7 @@
                                      Style="{StaticResource StudioNavRadioStyle}">
                             <StackPanel Orientation="Horizontal">
                                 <ui:SymbolIcon Symbol="Server20" FontSize="16" Margin="0,0,10,0" />
-                                <TextBlock Text="服务器与网盘" VerticalAlignment="Center" />
+                                <TextBlock Text="服务器" VerticalAlignment="Center" />
                             </StackPanel>
                         </RadioButton>
 
@@ -993,7 +993,7 @@
                                     <CheckBox IsChecked="{Binding EnableScheduleTab, Mode=TwoWay}" Content="日程与 DDL（未来三周网格、细分提醒与原生 Toast 提醒）" Margin="0,0,0,9" />
                                     <CheckBox IsChecked="{Binding EnableCoursesTab, Mode=TwoWay}" Content="课程表（单双周、节次时间、正在上课 / 下一节课实时提示）" Margin="0,0,0,9" />
                                     <CheckBox IsChecked="{Binding EnableCountdownTab, Mode=TwoWay}" Content="倒计时与累计日（考试倒计时、累计日与纪念日每秒刷新）" Margin="0,0,0,9" />
-                                    <CheckBox IsChecked="{Binding EnableServerTab, Mode=TwoWay}" Content="Linux 服务器与网盘（进阶：SSH/SFTP 监控、外接硬盘与拖拽上传）" />
+                                    <CheckBox IsChecked="{Binding EnableServerTab, Mode=TwoWay}" Content="Linux 服务器（进阶：最多 2 台 SSH/SFTP 服务器监控、外接硬盘与拖拽上传）" />
                                 </StackPanel>
                             </Border>
 
@@ -1163,8 +1163,40 @@
                     <!-- Section 5: Server & SFTP (visible only when Server module enabled) -->
                     <ScrollViewer Visibility="{Binding IsServerSectionActive, Converter={StaticResource BoolToVis}}" Style="{StaticResource ThinScrollViewerStyle}">
                         <StackPanel Margin="0,0,8,0">
-                            <TextBlock Text="服务器与网盘配置" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
-                            <TextBlock Text="通过 SSH / SFTP 直连 Linux 服务器或 NAS 外接硬盘。密码与私钥口令均使用 Windows DPAPI 本机加密存储。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,14" />
+                            <TextBlock Text="服务器连接配置（最多 2 台）" FontSize="18" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <TextBlock Text="通过 SSH / SFTP 直连 Linux 服务器或 NAS 外接硬盘。密码与私钥口令均使用 Windows DPAPI 本机加密存储。" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,0,0,12" />
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <ItemsControl ItemsSource="{Binding ServerVm.ServerSlots}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type vm:ServerSlotItem}">
+                                            <Button Command="{Binding DataContext.ServerVm.SelectServerSlotCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                    CommandParameter="{Binding}"
+                                                    Style="{StaticResource CompactPillButtonStyle}"
+                                                    BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}"
+                                                    Height="30"
+                                                    Padding="12,0"
+                                                    Margin="0,0,8,0"
+                                                    Content="{Binding DisplayName}"
+                                                    ToolTip="{Binding HostSummary}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <Button Command="{Binding ServerVm.OpenAddServerCommand}"
+                                        Visibility="{Binding ServerVm.CanAddSecondServer, Converter={StaticResource BoolToVis}}"
+                                        Style="{StaticResource CompactPillButtonStyle}"
+                                        BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                                        Background="{DynamicResource AccentSoftFillBrush}"
+                                        Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                        Height="30"
+                                        Padding="12,0"
+                                        Content="+ 添加第 2 台服务器" />
+                            </StackPanel>
 
                             <Border Style="{StaticResource StudioCardStyle}">
                                 <StackPanel>

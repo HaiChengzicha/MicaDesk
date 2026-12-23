@@ -17,6 +17,7 @@ public sealed partial class WidgetTaskItem : ObservableObject
     public string Id { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
     public bool IsDdl { get; init; }
+    public bool IsOverdueDdl { get; init; }
     public string TimeText { get; init; } = string.Empty;
 
     [ObservableProperty]
@@ -657,27 +658,63 @@ public partial class DesktopWidgetViewModel : ObservableObject, IDisposable
     public void SyncTodayTasks()
     {
         var today = DateOnly.FromDateTime(DateTime.Today);
-        var todayPending = _scheduleViewModel.GetAllItemsSnapshot()
-            .Where(x => !x.Done && x.Date == today)
-            .OrderByDescending(x => x.IsDdl)
+        var allPending = _scheduleViewModel.GetAllItemsSnapshot()
+            .Where(x => !x.Done)
+            .ToList();
+
+        var todayPending = allPending.Where(x => x.Date == today).ToList();
+        var otherDdls = allPending.Where(x => x.IsDdl && x.Date != today).ToList();
+
+        // Priority: Overdue DDLs -> Today's DDLs -> Today's normal tasks -> Upcoming DDLs (nearest first)
+        var displayItems = todayPending
+            .Concat(otherDdls)
+            .OrderBy(x => x.Date < today ? 0 : (x.Date == today ? (x.IsDdl ? 1 : 2) : 3))
+            .ThenBy(x => x.Date)
             .ThenBy(x => x.Time.HasValue ? 0 : 1)
             .ThenBy(x => x.Time ?? TimeOnly.MaxValue)
             .ToList();
 
         TodayTasks.Clear();
-        foreach (var item in todayPending.Take(3))
+        foreach (var item in displayItems.Take(4))
         {
+            int dayDiff = item.Date.DayNumber - today.DayNumber;
+            string timeText;
+            bool isOverdueDdl = false;
+            if (dayDiff < 0)
+            {
+                isOverdueDdl = true;
+                timeText = $"已逾期 {-dayDiff} 天";
+            }
+            else if (dayDiff == 0)
+            {
+                timeText = item.Time.HasValue
+                    ? item.Time.Value.ToString("HH:mm", CultureInfo.InvariantCulture)
+                    : (item.IsDdl ? "今天 DDL" : "全天");
+            }
+            else
+            {
+                timeText = $"剩 {dayDiff} 天";
+            }
+
             TodayTasks.Add(new WidgetTaskItem(t => _scheduleViewModel.MarkCompletedById(t.Id))
             {
                 Id = item.Id,
                 Title = item.Title,
                 IsDdl = item.IsDdl,
-                TimeText = item.Time.HasValue ? item.Time.Value.ToString("HH:mm", CultureInfo.InvariantCulture) : "全天"
+                IsOverdueDdl = isOverdueDdl,
+                TimeText = timeText
             });
         }
 
         HasTodayTasks = TodayTasks.Count > 0;
-        TodayPendingCountText = todayPending.Count > 0 ? $"今日 {todayPending.Count} 项" : "今日已清空";
+        int ddlCount = otherDdls.Count + todayPending.Count(x => x.IsDdl);
+        TodayPendingCountText = (todayPending.Count, ddlCount) switch
+        {
+            (> 0, > 0) => $"今日 {todayPending.Count} · DDL {ddlCount}",
+            (> 0, 0) => $"今日 {todayPending.Count} 项",
+            (0, > 0) => $"近期 {ddlCount} 项 DDL",
+            _ => "今日已清空"
+        };
         OnPropertyChanged(nameof(ShowTasksCard));
     }
 

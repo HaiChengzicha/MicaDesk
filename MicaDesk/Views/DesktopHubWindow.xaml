@@ -86,7 +86,7 @@
                         <ControlTemplate TargetType="Button">
                             <Border x:Name="TabHoverBg"
                                     Background="Transparent"
-                                    CornerRadius="7"
+                                    CornerRadius="8"
                                     Margin="3,4"
                                     Padding="0,3"
                                     SnapsToDevicePixels="True">
@@ -439,7 +439,7 @@
                                                        HorizontalAlignment="Right" />
                                         </Grid>
 
-                                        <TextBlock Text="今日暂无待办"
+                                        <TextBlock Text="今日暂无待办与近期 DDL"
                                                    FontSize="{StaticResource FontSizeMeta}"
                                                    Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                    Margin="0,2,0,2">
@@ -492,11 +492,25 @@
 
                                                         <TextBlock Grid.Column="3"
                                                                    Text="{Binding TimeText}"
-                                                                   Style="{StaticResource TabularTextStyle}"
                                                                    FontSize="{StaticResource FontSizeMeta}"
-                                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
                                                                    Margin="6,0,0,0"
-                                                                   VerticalAlignment="Center" />
+                                                                   VerticalAlignment="Center">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock" BasedOn="{StaticResource TabularTextStyle}">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding IsDdl}" Value="True">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                                            <Setter Property="FontWeight" Value="Medium" />
+                                                                        </DataTrigger>
+                                                                        <DataTrigger Binding="{Binding IsOverdueDdl}" Value="True">
+                                                                            <Setter Property="Foreground" Value="#FFFF7A7A" />
+                                                                            <Setter Property="FontWeight" Value="SemiBold" />
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1166,7 +1180,7 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Row 3: Dynamic Bottom Tab Bar with smooth sliding active pill -->
+                <!-- Row 3: Clean Frameless Sliding Bottom Tab Bar -->
                 <Border x:Name="BottomTabBarBorder"
                         Grid.Row="3"
                         Height="48"
@@ -1181,21 +1195,26 @@
                         <TranslateTransform x:Name="BottomTabBarTransform" X="0" Y="0" />
                     </Border.RenderTransform>
                     <Grid x:Name="BottomTabTrack" Height="48" VerticalAlignment="Top">
-                        <!-- Sliding active pill indicator -->
-                        <Border x:Name="ActiveTabIndicator"
-                                HorizontalAlignment="Left"
-                                VerticalAlignment="Center"
-                                Height="40"
-                                Width="70"
-                                CornerRadius="8"
-                                Background="{DynamicResource AccentSoftFillBrush}"
-                                BorderBrush="{DynamicResource AccentSoftBorderBrush}"
-                                BorderThickness="1"
-                                IsHitTestVisible="False">
-                            <Border.RenderTransform>
+                        <!-- Clean frameless sliding pill + bottom accent bar -->
+                        <Grid x:Name="ActiveTabIndicator"
+                              HorizontalAlignment="Left"
+                              VerticalAlignment="Stretch"
+                              Width="70"
+                              IsHitTestVisible="False">
+                            <Grid.RenderTransform>
                                 <TranslateTransform x:Name="ActiveTabIndicatorTransform" X="0" Y="0" />
-                            </Border.RenderTransform>
-                        </Border>
+                            </Grid.RenderTransform>
+                            <Border Margin="3,4"
+                                    CornerRadius="8"
+                                    Background="{DynamicResource AccentSoftFillBrush}" />
+                            <Border Width="20"
+                                    Height="2.5"
+                                    CornerRadius="1.25"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Bottom"
+                                    Margin="0,0,0,2"
+                                    Background="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                        </Grid>
 
                         <ItemsControl x:Name="BottomTabItemsControl" ItemsSource="{Binding VisibleTabs}">
                             <ItemsControl.ItemsPanel>

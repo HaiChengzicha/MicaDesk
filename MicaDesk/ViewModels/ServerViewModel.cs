@@ -19,6 +19,16 @@ public sealed class BreadcrumbSegment
     public bool IsCloudRoot { get; init; }
 }
 
+public sealed partial class ServerSlotItem : ObservableObject
+{
+    public string Id { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
+    public string HostSummary { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private bool _isActive;
+}
+
 public partial class ServerViewModel : ObservableObject, IDisposable
 {
     private readonly SettingsService _settingsService;
@@ -32,7 +42,9 @@ public partial class ServerViewModel : ObservableObject, IDisposable
     private readonly DispatcherTimer _monitorTimer;
     private readonly SemaphoreSlim _transferQueueLock = new(1, 1);
 
+    private ServerProfileStore _store;
     private ServerProfile _profile;
+    private bool _isAddingNewServer;
     private readonly List<RemoteFileItem> _allCurrentDirectoryItems = [];
     private CancellationTokenSource? _monitorCts;
     private CancellationTokenSource? _transferCts;
@@ -48,9 +60,19 @@ public partial class ServerViewModel : ObservableObject, IDisposable
 
     public event Action<RemoteFileItem>? RequestPreviewFile;
 
+    public ObservableCollection<ServerSlotItem> ServerSlots { get; } = [];
     public ObservableCollection<RemoteDriveItem> RemoteDrives { get; } = [];
     public ObservableCollection<BreadcrumbSegment> Breadcrumbs { get; } = [];
     public ObservableCollection<RemoteFileItem> RemoteFiles { get; } = [];
+
+    [ObservableProperty]
+    private bool _canAddSecondServer = true;
+
+    [ObservableProperty]
+    private bool _canDeleteEditingServer;
+
+    [ObservableProperty]
+    private string _configHeaderTitle = "服务器连接设置";
 
     [ObservableProperty]
     private bool _hasExternalDrives;
@@ -258,8 +280,12 @@ public partial class ServerViewModel : ObservableObject, IDisposable
         _mainViewModel = mainViewModel;
 
         _isMonitorCollapsed = _settingsService.Current.IsServerMonitorCollapsed;
-        _profile = _profileStorage.LoadPrimary();
+        _store = _profileStorage.LoadStore();
+        _profile = _store.Profiles.FirstOrDefault(p => p.Id == _store.ActiveProfileId)
+            ?? _store.Profiles.FirstOrDefault()
+            ?? new ServerProfile();
         _sshService.SetActiveProfile(_profile);
+        RebuildServerSlots();
 
         _monitorTimer = new DispatcherTimer
         {
@@ -367,11 +393,134 @@ public partial class ServerViewModel : ObservableObject, IDisposable
         IsMonitorCollapsed = !IsMonitorCollapsed;
     }
 
+    private void RebuildServerSlots()
+    {
+        var configured = _store.Profiles.Where(p => p.IsConfigured).Take(ServerProfileStorageService.MaxProfiles).ToList();
+        ServerSlots.Clear();
+        foreach (var p in configured)
+        {
+            ServerSlots.Add(new ServerSlotItem
+            {
+                Id = p.Id,
+                DisplayName = p.DisplayName,
+                HostSummary = $"{p.Username}@{p.Host}:{p.Port}",
+                IsActive = string.Equals(p.Id, _profile.Id, StringComparison.Ordinal)
+            });
+        }
+        CanAddSecondServer = configured.Count < ServerProfileStorageService.MaxProfiles;
+    }
+
+    [RelayCommand]
+    private async Task SelectServerSlotAsync(ServerSlotItem? slot)
+    {
+        if (slot == null) return;
+        var target = _store.Profiles.FirstOrDefault(p => p.Id == slot.Id);
+        if (target == null) return;
+
+        bool alreadyActive = string.Equals(target.Id, _profile.Id, StringComparison.Ordinal);
+        if (alreadyActive && !IsConfigMode) return;
+
+        _isAddingNewServer = false;
+        CancelCurrentTransfer();
+        _monitorTimer.Stop();
+        try { _monitorCts?.Cancel(); } catch (ObjectDisposedException) { }
+        await _sshService.DisconnectAllAsync();
+
+        _store = _profileStorage.SetActiveProfile(target.Id);
+        _profile = target;
+        _sshService.SetActiveProfile(_profile);
+        _monitorService.ResetBaselines();
+        RebuildServerSlots();
+        LoadFormFromProfile();
+
+        ResetRuntimeViewState();
+        ServerAliasDisplay = _profile.DisplayName;
+        CanCancelConfig = true;
+        IsConfigMode = false;
+        _hasLoadedInitialDirectory = false;
+
+        CurrentRemotePath = string.IsNullOrWhiteSpace(_profile.DefaultRemotePath)
+            ? string.Empty
+            : SftpTransferService.NormalizeRemotePath(_profile.DefaultRemotePath);
+        RebuildBreadcrumbs(CurrentRemotePath);
+
+        SetMonitoringActive(_mainViewModel.IsDrawerOpen && _mainViewModel.IsServerTabActive);
+        if (!_isMonitorPollingAllowed)
+        {
+            await RefreshAllAsync();
+        }
+    }
+
+    private void ResetRuntimeViewState()
+    {
+        IsOnline = false;
+        IsConnecting = false;
+        IsOfflineError = false;
+        HasConnectionError = false;
+        ConnectionErrorBanner = string.Empty;
+        LatencyText = "--";
+        UptimeText = "--";
+        CpuPercent = 0;
+        CpuPercentText = "--%";
+        MemPercent = 0;
+        MemPercentText = "--%";
+        MemDetailText = "-- / -- G";
+        DiskPercent = 0;
+        DiskPercentText = "--%";
+        DiskDetailText = "-- / -- G";
+        LoadText = "负载 --";
+        NetSpeedText = "↑ --  ↓ --";
+        _allCurrentDirectoryItems.Clear();
+        RemoteFiles.Clear();
+        RemoteDrives.Clear();
+        HasExternalDrives = false;
+        HasMultipleDrives = false;
+        CurrentDriveSummaryText = string.Empty;
+        CurrentDriveUsagePercent = 0;
+        SearchQuery = string.Empty;
+    }
+
+    [RelayCommand]
+    private void OpenAddServer()
+    {
+        if (!CanAddSecondServer)
+        {
+            ShowInlineNotice("最多支持添加 2 台服务器");
+            return;
+        }
+
+        _isAddingNewServer = true;
+        EditAlias = ServerSlots.Count == 0 ? "服务器 1" : "服务器 2";
+        EditHost = string.Empty;
+        EditPortText = "22";
+        EditUsername = "root";
+        EditAuthType = ServerAuthType.PrivateKey;
+        EditPrivateKeyPath = string.Empty;
+        EditRemotePath = string.Empty;
+        EditLocalDownloadPath = ServerProfile.GetSystemDownloadsPath();
+        HasSavedPassword = false;
+        HasSavedPassphrase = false;
+        ClearSecretBoxes?.Invoke();
+
+        ConfigHeaderTitle = $"添加服务器（{ServerSlots.Count + 1}/{ServerProfileStorageService.MaxProfiles}）";
+        CanCancelConfig = _profile.IsConfigured;
+        CanDeleteEditingServer = false;
+        ConfigStatusMessage = string.Empty;
+        HasConfigStatusMessage = false;
+        IsConfigMode = true;
+        _isMonitorPollingAllowed = false;
+        _monitorTimer.Stop();
+        try { _monitorCts?.Cancel(); } catch (ObjectDisposedException) { }
+    }
+
     [RelayCommand]
     private void OpenConfig()
     {
+        _isAddingNewServer = false;
         LoadFormFromProfile();
+        ConfigHeaderTitle = _profile.IsConfigured ? $"编辑服务器 · {_profile.DisplayName}" : "服务器连接设置";
         CanCancelConfig = _profile.IsConfigured;
+        CanDeleteEditingServer = _profile.IsConfigured;
         ConfigStatusMessage = string.Empty;
         HasConfigStatusMessage = false;
         IsConfigMode = true;
@@ -388,6 +537,8 @@ public partial class ServerViewModel : ObservableObject, IDisposable
             return;
         }
 
+        _isAddingNewServer = false;
+        LoadFormFromProfile();
         IsConfigMode = false;
         SetMonitoringActive(_mainViewModel.IsDrawerOpen && _mainViewModel.IsServerTabActive);
     }
@@ -484,8 +635,9 @@ public partial class ServerViewModel : ObservableObject, IDisposable
             return;
         }
 
-        // Encrypt new credentials with Windows DPAPI (only reuse old secret if host/user/key didn't change)
-        bool sameEndpoint = string.Equals(_profile.Host?.Trim(), draft.Host?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        // Encrypt new credentials with Windows DPAPI (only reuse old secret if editing same endpoint)
+        bool sameEndpoint = !_isAddingNewServer &&
+                            string.Equals(_profile.Host?.Trim(), draft.Host?.Trim(), StringComparison.OrdinalIgnoreCase) &&
                             _profile.Port == draft.Port &&
                             string.Equals(_profile.Username?.Trim(), draft.Username?.Trim(), StringComparison.Ordinal);
         bool sameKeyPath = sameEndpoint && string.Equals(_profile.PrivateKeyPath?.Trim(), draft.PrivateKeyPath?.Trim(), StringComparison.OrdinalIgnoreCase);
@@ -499,28 +651,16 @@ public partial class ServerViewModel : ObservableObject, IDisposable
             : (sameKeyPath ? _profile.EncryptedPassphrase : string.Empty);
 
         CancelCurrentTransfer();
+        _isAddingNewServer = false;
         _profile = draft;
-        _profileStorage.SavePrimary(_profile);
+        _store = _profileStorage.UpsertProfile(_profile, setActive: true);
         _sshService.SetActiveProfile(_profile);
         _monitorService.ResetBaselines();
         await _sshService.DisconnectAllAsync();
+        RebuildServerSlots();
 
         // Reset stale metrics from previous server so baseline priming runs cleanly
-        IsOnline = false;
-        IsConnecting = false;
-        IsOfflineError = false;
-        HasConnectionError = false;
-        ConnectionErrorBanner = string.Empty;
-        LatencyText = "--";
-        UptimeText = "--";
-        CpuPercent = 0;
-        CpuPercentText = "--%";
-        MemPercent = 0;
-        MemPercentText = "--%";
-        DiskPercent = 0;
-        DiskPercentText = "--%";
-        LoadText = string.Empty;
-        NetSpeedText = string.Empty;
+        ResetRuntimeViewState();
 
         ClearSecretBoxes?.Invoke();
         HasSavedPassword = !string.IsNullOrEmpty(_profile.EncryptedPassword);
@@ -535,14 +675,6 @@ public partial class ServerViewModel : ObservableObject, IDisposable
             ? string.Empty
             : SftpTransferService.NormalizeRemotePath(_profile.DefaultRemotePath);
         RebuildBreadcrumbs(CurrentRemotePath);
-        _allCurrentDirectoryItems.Clear();
-        RemoteFiles.Clear();
-        RemoteDrives.Clear();
-        HasExternalDrives = false;
-        HasMultipleDrives = false;
-        CurrentDriveSummaryText = string.Empty;
-        CurrentDriveUsagePercent = 0;
-        SearchQuery = string.Empty;
 
         SetMonitoringActive(_mainViewModel.IsDrawerOpen && _mainViewModel.IsServerTabActive);
         if (!_isMonitorPollingAllowed)
@@ -1386,7 +1518,7 @@ public partial class ServerViewModel : ObservableObject, IDisposable
         }
         else
         {
-            if (string.IsNullOrEmpty(plainPassword) && string.IsNullOrEmpty(_profile.EncryptedPassword))
+            if (string.IsNullOrEmpty(plainPassword) && (_isAddingNewServer || string.IsNullOrEmpty(_profile.EncryptedPassword)))
             {
                 error = "请输入 SSH 登录密码。";
                 return false;
@@ -1395,15 +1527,15 @@ public partial class ServerViewModel : ObservableObject, IDisposable
 
         draft = new ServerProfile
         {
-            Id = _profile.Id,
+            Id = _isAddingNewServer ? Guid.NewGuid().ToString("N") : _profile.Id,
             Alias = string.IsNullOrWhiteSpace(EditAlias) ? EditHost.Trim() : EditAlias.Trim(),
             Host = EditHost.Trim(),
             Port = port,
             Username = EditUsername.Trim(),
             AuthType = EditAuthType,
             PrivateKeyPath = EditPrivateKeyPath?.Trim() ?? string.Empty,
-            EncryptedPassword = _profile.EncryptedPassword,
-            EncryptedPassphrase = _profile.EncryptedPassphrase,
+            EncryptedPassword = _isAddingNewServer ? string.Empty : _profile.EncryptedPassword,
+            EncryptedPassphrase = _isAddingNewServer ? string.Empty : _profile.EncryptedPassphrase,
             DefaultRemotePath = string.IsNullOrWhiteSpace(EditRemotePath) ? string.Empty : EditRemotePath.Trim(),
             DefaultLocalDownloadPath = string.IsNullOrWhiteSpace(EditLocalDownloadPath)
                 ? ServerProfile.GetSystemDownloadsPath()
@@ -1431,20 +1563,44 @@ public partial class ServerViewModel : ObservableObject, IDisposable
     public async Task ClearServerConfigAsync()
     {
         await DisconnectAsync();
+        _isAddingNewServer = false;
+        _store = _profileStorage.DeleteProfile(_profile.Id);
+        var next = _store.Profiles.FirstOrDefault(p => p.IsConfigured);
+
+        if (next != null)
+        {
+            _profile = next;
+            _store = _profileStorage.SetActiveProfile(_profile.Id);
+            _sshService.SetActiveProfile(_profile);
+            _monitorService.ResetBaselines();
+            RebuildServerSlots();
+            LoadFormFromProfile();
+            ResetRuntimeViewState();
+            ServerAliasDisplay = _profile.DisplayName;
+            CanCancelConfig = true;
+            IsConfigMode = false;
+            _hasLoadedInitialDirectory = false;
+            CurrentRemotePath = string.IsNullOrWhiteSpace(_profile.DefaultRemotePath)
+                ? string.Empty
+                : SftpTransferService.NormalizeRemotePath(_profile.DefaultRemotePath);
+            RebuildBreadcrumbs(CurrentRemotePath);
+            SetMonitoringActive(_mainViewModel.IsDrawerOpen && _mainViewModel.IsServerTabActive);
+            ShowConfigStatus("已删除该服务器并切换到另一台服务器", isError: false);
+            return;
+        }
+
         _profile = new ServerProfile();
-        _profileStorage.SavePrimary(_profile);
         _sshService.SetActiveProfile(_profile);
         _monitorService.ResetBaselines();
+        RebuildServerSlots();
         LoadFormFromProfile();
+        ResetRuntimeViewState();
         ServerAliasDisplay = "未配置服务器";
         CanCancelConfig = false;
+        CanDeleteEditingServer = false;
+        ConfigHeaderTitle = "服务器连接设置";
         IsConfigMode = true;
         _hasLoadedInitialDirectory = false;
-        RemoteDrives.Clear();
-        RemoteFiles.Clear();
-        _allCurrentDirectoryItems.Clear();
-        HasExternalDrives = false;
-        HasMultipleDrives = false;
         ShowConfigStatus("已清除服务器配置", isError: false);
     }
 

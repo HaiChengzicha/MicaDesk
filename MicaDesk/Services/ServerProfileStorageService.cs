@@ -6,6 +6,8 @@ namespace MicaDesk.Services;
 
 public sealed class ServerProfileStorageService
 {
+    public const int MaxProfiles = 2;
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true
@@ -54,61 +56,116 @@ public sealed class ServerProfileStorageService
         return active ?? new ServerProfile();
     }
 
-    public void SavePrimary(ServerProfile profile)
+    public ServerProfileStore UpsertProfile(ServerProfile profile, bool setActive = true)
     {
         lock (_syncLock)
         {
-            ServerProfileStore? store = null;
-            if (File.Exists(_filePath))
-            {
-                try
-                {
-                    var existingJson = File.ReadAllText(_filePath);
-                    store = JsonSerializer.Deserialize<ServerProfileStore>(existingJson, JsonOptions);
-                }
-                catch
-                {
-                    // Back up corrupted/unreadable file before overwriting so user data is not silently lost
-                    try
-                    {
-                        var backup = _filePath + ".bak";
-                        File.Copy(_filePath, backup, overwrite: true);
-                    }
-                    catch { }
-                    store = new ServerProfileStore();
-                }
-            }
-
-            store ??= new ServerProfileStore();
+            var store = LoadStoreUnsafe();
             var idx = store.Profiles.FindIndex(p => p.Id == profile.Id);
-            if (idx < 0 && !string.IsNullOrEmpty(store.ActiveProfileId))
-            {
-                idx = store.Profiles.FindIndex(p => p.Id == store.ActiveProfileId);
-            }
-
             if (idx >= 0)
             {
                 store.Profiles[idx] = profile;
             }
             else
             {
-                store.Profiles.Add(profile);
+                if (store.Profiles.Count >= MaxProfiles)
+                {
+                    store.Profiles[MaxProfiles - 1] = profile;
+                }
+                else
+                {
+                    store.Profiles.Add(profile);
+                }
             }
 
-            store.ActiveProfileId = profile.Id;
+            if (setActive || string.IsNullOrEmpty(store.ActiveProfileId))
+            {
+                store.ActiveProfileId = profile.Id;
+            }
 
+            WriteStoreUnsafe(store);
+            return store;
+        }
+    }
+
+    public ServerProfileStore SetActiveProfile(string profileId)
+    {
+        lock (_syncLock)
+        {
+            var store = LoadStoreUnsafe();
+            if (store.Profiles.Any(p => p.Id == profileId))
+            {
+                store.ActiveProfileId = profileId;
+                WriteStoreUnsafe(store);
+            }
+            return store;
+        }
+    }
+
+    public ServerProfileStore DeleteProfile(string profileId)
+    {
+        lock (_syncLock)
+        {
+            var store = LoadStoreUnsafe();
+            store.Profiles.RemoveAll(p => p.Id == profileId);
+            if (string.Equals(store.ActiveProfileId, profileId, StringComparison.Ordinal))
+            {
+                store.ActiveProfileId = store.Profiles.FirstOrDefault()?.Id ?? string.Empty;
+            }
+            WriteStoreUnsafe(store);
+            return store;
+        }
+    }
+
+    public void SavePrimary(ServerProfile profile)
+    {
+        UpsertProfile(profile, setActive: true);
+    }
+
+    private ServerProfileStore LoadStoreUnsafe()
+    {
+        if (File.Exists(_filePath))
+        {
             try
             {
-                Directory.CreateDirectory(AppSettings.AppDataDirectory);
-                var tmp = _filePath + ".tmp";
-                var json = JsonSerializer.Serialize(store, JsonOptions);
-                File.WriteAllText(tmp, json);
-                File.Move(tmp, _filePath, overwrite: true);
+                var existingJson = File.ReadAllText(_filePath);
+                var parsed = JsonSerializer.Deserialize<ServerProfileStore>(existingJson, JsonOptions);
+                if (parsed != null)
+                {
+                    parsed.Profiles ??= [];
+                    if (parsed.Profiles.Count > MaxProfiles)
+                    {
+                        parsed.Profiles = parsed.Profiles.Take(MaxProfiles).ToList();
+                    }
+                    return parsed;
+                }
             }
             catch
             {
-                // Ignore transient IO failures
+                try
+                {
+                    var backup = _filePath + ".bak";
+                    File.Copy(_filePath, backup, overwrite: true);
+                }
+                catch { }
             }
+        }
+        return new ServerProfileStore();
+    }
+
+    private void WriteStoreUnsafe(ServerProfileStore store)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppSettings.AppDataDirectory);
+            var tmp = _filePath + ".tmp";
+            var json = JsonSerializer.Serialize(store, JsonOptions);
+            File.WriteAllText(tmp, json);
+            File.Move(tmp, _filePath, overwrite: true);
+        }
+        catch
+        {
+            // Ignore transient IO failures
         }
     }
 }

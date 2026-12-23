@@ -139,7 +139,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         TabSchedule => "日程",
         TabCourses => "课表",
         TabCountdown => "倒计时",
-        TabServer => "网盘",
+        TabServer => "服务器",
         _ => "MicaDesk"
     };
 
@@ -196,7 +196,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (s.EnableScheduleTab) desired.Add((TabSchedule, "日程", "CalendarLtr20"));
         if (s.EnableCoursesTab) desired.Add((TabCourses, "课表", "Book20"));
         if (s.EnableCountdownTab) desired.Add((TabCountdown, "倒计时", "Timer20"));
-        if (s.EnableServerTab) desired.Add((TabServer, "网盘", "Cloud20"));
+        if (s.EnableServerTab) desired.Add((TabServer, "服务器", "Cloud20"));
 
         if (desired.Count == 0)
         {

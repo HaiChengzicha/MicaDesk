@@ -18,7 +18,7 @@ namespace MicaDesk.Views;
 public partial class DesktopHubWindow : Window, IPopupGuardHost
 {
     private const double OverviewCardHeight = 510;
-    private const double WorkspaceCardHeight = 568;
+    private const double UnifiedExpandedMinHeight = 532;
     private const double TopBarExpandedHeight = 32;
     private const double BottomTabBarExpandedHeight = 48;
     private const double OverviewVerticalChromePadding = 20;
@@ -91,6 +91,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private int _lastAnimPxH = int.MinValue;
     private int _lastTabIndexForAnim = -1;
     private double _lastAnimatedTargetHeight;
+    private double _cachedUnifiedExpandedHeight = UnifiedExpandedMinHeight;
     private uint _lastGlassTintAbgr;
     private bool _glassVisualInitialized;
     private string _lastAppearanceSignature = string.Empty;
@@ -1013,7 +1014,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
     private void OnBottomTabBarSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        UpdateActiveTabIndicator(animate: false);
+        if (e.WidthChanged)
+        {
+            UpdateActiveTabIndicator(animate: false);
+        }
     }
 
     private void UpdateActiveTabIndicator(bool animate)
@@ -1027,24 +1031,22 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         ActiveTabIndicator.Visibility = Visibility.Visible;
         double slotWidth = BottomTabTrack.ActualWidth / count;
-        double pillWidth = Math.Max(28, slotWidth - 6);
+        double pillWidth = Math.Max(28, slotWidth);
         int activePos = _viewModel.GetTabPosition(_viewModel.ActiveTabIndex);
-        double targetX = activePos * slotWidth + 3;
+        double targetX = activePos * slotWidth;
+
+        ActiveTabIndicator.Width = pillWidth;
 
         if (!animate || !IsLoaded || !_settingsService.Current.EnableAnimations)
         {
-            ActiveTabIndicator.BeginAnimation(WidthProperty, null);
             ActiveTabIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, null);
-            ActiveTabIndicator.Width = pillWidth;
             ActiveTabIndicatorTransform.X = targetX;
             return;
         }
 
-        var ease = new QuarticEase { EasingMode = EasingMode.EaseOut };
-        var dur = TimeSpan.FromMilliseconds(200);
-        var wAnim = new DoubleAnimation(pillWidth, dur) { EasingFunction = ease };
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var dur = TimeSpan.FromMilliseconds(240);
         var xAnim = new DoubleAnimation(targetX, dur) { EasingFunction = ease };
-        ActiveTabIndicator.BeginAnimation(WidthProperty, wAnim);
         ActiveTabIndicatorTransform.BeginAnimation(TranslateTransform.XProperty, xAnim);
     }
 
@@ -1314,9 +1316,13 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private double TargetHeightForCurrentTab()
     {
         var workArea = Win32WindowHelper.GetWorkAreaForWindowInDips(this);
+        double maxWorkHeight = Math.Max(360, workArea.Height - 24);
+
+        // All expanded tabs (Overview + Schedule/Courses/Countdown/Server) share one unified height
+        // so switching tabs never resizes the HWND or flashes DWM Acrylic.
         if (!_viewModel.IsOverviewTabActive)
         {
-            return Math.Min(WorkspaceCardHeight, Math.Max(420, workArea.Height - 24));
+            return Math.Clamp(_cachedUnifiedExpandedHeight, 420, maxWorkHeight);
         }
 
         double availableWidth = Math.Max(200, (ActualWidth > 0 ? ActualWidth : Width) - 30);
@@ -1330,9 +1336,17 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         double topH = _isTopBarVisible ? TopBarExpandedHeight : 0;
         double botH = _isBottomBarVisible ? BottomTabBarExpandedHeight : 0;
         double desired = Math.Ceiling(contentHeight + verticalPad + topH + botH);
-        double minHeight = _isTopBarVisible ? 240 : 72;
-        double maxHeight = Math.Min(_isTopBarVisible ? 640 : 560, Math.Max(minHeight, workArea.Height - 24));
-        return Math.Clamp(desired, minHeight, maxHeight);
+
+        if (_isTopBarVisible)
+        {
+            double unified = Math.Clamp(Math.Max(UnifiedExpandedMinHeight, desired + 8), 420, Math.Min(640, maxWorkHeight));
+            _cachedUnifiedExpandedHeight = unified;
+            return unified;
+        }
+
+        double minCompact = 72;
+        double maxCompact = Math.Min(560, Math.Max(minCompact, maxWorkHeight));
+        return Math.Clamp(desired, minCompact, maxCompact);
     }
 
     private void ApplyHeightImmediateForActiveTab()

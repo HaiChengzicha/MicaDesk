@@ -451,23 +451,23 @@ public sealed class WeatherBackdropControl : FrameworkElement
             case WeatherSceneType.SunnyDay:
                 skyTopR = 32; skyTopG = 92; skyTopB = 168;
                 skyBotR = 64; skyBotG = 128; skyBotB = 186;
-                cldLitR = 255; cldLitG = 248; cldLitB = 236;
-                cldShdR = 120; cldShdG = 158; cldShdB = 204;
-                cloudCoverage = 0.26f; // wispy high cirrus
-                cloudContrast = 0.75f;
-                speedA = 3.2f; speedB = 5.0f;
-                maxAlpha = 0.76f;
+                cldLitR = 255; cldLitG = 250; cldLitB = 242;
+                cldShdR = 148; cldShdG = 184; cldShdB = 222;
+                cloudCoverage = 0.40f; // sparse, light decorative fair-weather clouds
+                cloudContrast = 1.15f;
+                speedA = 3.6f; speedB = 5.6f;
+                maxAlpha = 0.78f;
                 sunGlowStrength = 1.0f;
                 break;
 
             case WeatherSceneType.ClearNight:
                 skyTopR = 10; skyTopG = 14; skyTopB = 36;
                 skyBotR = 20; skyBotG = 26; skyBotB = 56;
-                cldLitR = 72; cldLitG = 86; cldLitB = 136;
-                cldShdR = 14; cldShdG = 18; cldShdB = 40;
-                cloudCoverage = 0.24f; // subtle high-altitude night veil
-                cloudContrast = 0.65f;
-                speedA = 2.4f; speedB = 4.0f;
+                cldLitR = 82; cldLitG = 96; cldLitB = 148;
+                cldShdR = 16; cldShdG = 20; cldShdB = 44;
+                cloudCoverage = 0.36f; // very sparse decorative moonlit wisps
+                cloudContrast = 0.95f;
+                speedA = 2.6f; speedB = 4.2f;
                 maxAlpha = 0.84f;
                 moonGlowStrength = 0.85f;
                 break;

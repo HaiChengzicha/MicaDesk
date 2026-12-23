@@ -190,16 +190,16 @@
                 <RowDefinition Height="*" />
             </Grid.RowDefinitions>
 
-            <!-- D.1 Top: Collapsible Server Metrics Panel -->
+            <!-- D.1 Top: Compact 2-Server Switcher & Minimal Status Strip -->
             <Border Grid.Row="0"
                     Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                     BorderThickness="1"
                     CornerRadius="8"
-                    Padding="10,8"
+                    Padding="8,7"
                     Margin="0,0,0,8">
                 <StackPanel>
-                    <!-- Header Line -->
+                    <!-- Row 1: Up to 2 Server Switcher Pills + Add + Refresh/Settings -->
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -207,51 +207,89 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Ellipse Width="7"
-                                     Height="7"
-                                     Margin="0,0,7,0"
-                                     VerticalAlignment="Center">
-                                <Ellipse.Style>
-                                    <Style TargetType="Ellipse">
-                                        <Setter Property="Fill" Value="#888888" />
-                                        <Style.Triggers>
-                                            <DataTrigger Binding="{Binding IsOnline}" Value="True">
-                                                <Setter Property="Fill" Value="#3FB950" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsOfflineError}" Value="True">
-                                                <Setter Property="Fill" Value="#F85149" />
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding IsConnecting}" Value="True">
-                                                <Setter Property="Fill" Value="#9A9A9A" />
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </Ellipse.Style>
-                            </Ellipse>
+                            <ItemsControl ItemsSource="{Binding ServerSlots}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:ServerSlotItem}">
+                                        <Button Command="{Binding DataContext.SelectServerSlotCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                FocusVisualStyle="{x:Null}"
+                                                Cursor="Hand"
+                                                Background="Transparent"
+                                                BorderThickness="0"
+                                                Padding="0"
+                                                Margin="0,0,5,0"
+                                                ToolTip="{Binding HostSummary}">
+                                            <Button.Template>
+                                                <ControlTemplate TargetType="Button">
+                                                    <Border x:Name="SlotPill"
+                                                            CornerRadius="6"
+                                                            BorderThickness="1"
+                                                            BorderBrush="Transparent"
+                                                            Background="{DynamicResource SubtleFillColorSecondaryBrush}"
+                                                            Padding="8,4"
+                                                            SnapsToDevicePixels="True">
+                                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                            <Ellipse x:Name="StatusDot"
+                                                                     Width="6"
+                                                                     Height="6"
+                                                                     Margin="0,0,5,0"
+                                                                     VerticalAlignment="Center"
+                                                                     Fill="#888888" />
+                                                            <TextBlock x:Name="SlotName"
+                                                                       Text="{Binding DisplayName}"
+                                                                       FontSize="11.5"
+                                                                       FontWeight="Medium"
+                                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       MaxWidth="96"
+                                                                       VerticalAlignment="Center" />
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="SlotPill" Property="Background" Value="{DynamicResource SubtleFillColorTertiaryBrush}" />
+                                                        </Trigger>
+                                                        <DataTrigger Binding="{Binding IsActive}" Value="True">
+                                                            <Setter TargetName="SlotPill" Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                                            <Setter TargetName="SlotPill" Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                                            <Setter TargetName="SlotName" Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                            <Setter TargetName="SlotName" Property="FontWeight" Value="SemiBold" />
+                                                        </DataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsActive}" Value="True" />
+                                                                <Condition Binding="{Binding DataContext.IsOnline, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter TargetName="StatusDot" Property="Fill" Value="#3FB950" />
+                                                        </MultiDataTrigger>
+                                                        <MultiDataTrigger>
+                                                            <MultiDataTrigger.Conditions>
+                                                                <Condition Binding="{Binding IsActive}" Value="True" />
+                                                                <Condition Binding="{Binding DataContext.IsOfflineError, RelativeSource={RelativeSource AncestorType=UserControl}}" Value="True" />
+                                                            </MultiDataTrigger.Conditions>
+                                                            <Setter TargetName="StatusDot" Property="Fill" Value="#F85149" />
+                                                        </MultiDataTrigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Button.Template>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
 
-                            <TextBlock Text="{Binding ServerAliasDisplay}"
-                                       FontSize="{StaticResource FontSizeSection}"
-                                       FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                       TextTrimming="CharacterEllipsis"
-                                       MaxWidth="112"
-                                       VerticalAlignment="Center" />
-
-                            <TextBlock Text="{Binding LatencyText}"
-                                       Style="{StaticResource TabularTextStyle}"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       Margin="6,0,0,0"
-                                       VerticalAlignment="Center" />
-
-                            <TextBlock Text="{Binding UptimeText}"
-                                       Style="{StaticResource TabularTextStyle}"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                       Margin="6,0,0,0"
-                                       TextTrimming="CharacterEllipsis"
-                                       MaxWidth="88"
-                                       VerticalAlignment="Center" />
+                            <Button Command="{Binding OpenAddServerCommand}"
+                                    Visibility="{Binding CanAddSecondServer, Converter={StaticResource BoolToVis}}"
+                                    Style="{StaticResource SmallIconButtonStyle}"
+                                    Width="24"
+                                    Height="24"
+                                    ToolTip="添加第 2 台服务器（最多 2 台）">
+                                <ui:SymbolIcon Symbol="Add16" FontSize="11.5" />
+                            </Button>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -262,28 +300,51 @@
                             </Button>
                             <Button Command="{Binding OpenConfigCommand}"
                                     Style="{StaticResource SmallIconButtonStyle}"
-                                    Margin="1,0"
-                                    ToolTip="服务器连接设置">
+                                    Margin="1,0,0,0"
+                                    ToolTip="编辑当前服务器连接">
                                 <ui:SymbolIcon Symbol="Settings16" FontSize="12" />
-                            </Button>
-                            <Button Command="{Binding ToggleMonitorCollapsedCommand}"
-                                    Style="{StaticResource SmallIconButtonStyle}"
-                                    ToolTip="折叠 / 展开运行状态">
-                                <ui:SymbolIcon FontSize="12">
-                                    <ui:SymbolIcon.Style>
-                                        <Style TargetType="ui:SymbolIcon">
-                                            <Setter Property="Symbol" Value="ChevronUp16" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding IsMonitorCollapsed}" Value="True">
-                                                    <Setter Property="Symbol" Value="ChevronDown16" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ui:SymbolIcon.Style>
-                                </ui:SymbolIcon>
                             </Button>
                         </StackPanel>
                     </Grid>
+
+                    <!-- Row 2: Minimal Single-Line Metrics Strip -->
+                    <StackPanel Orientation="Horizontal" Margin="2,6,2,0">
+                        <TextBlock Text="CPU"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding CpuPercentText}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="10.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="4,0,12,0"
+                                   VerticalAlignment="Center" />
+
+                        <TextBlock Text="内存"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding MemPercentText}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="10.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="4,0,12,0"
+                                   VerticalAlignment="Center" />
+
+                        <TextBlock Text="延迟"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding LatencyText}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="10.5"
+                                   FontWeight="Medium"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                   Margin="4,0,0,0"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
 
                     <!-- Connection Error Banner (if disconnected) -->
                     <TextBlock Text="{Binding ConnectionErrorBanner}"
@@ -292,126 +353,7 @@
                                Foreground="#E5534B"
                                TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding ConnectionErrorBanner}"
-                               Margin="0,5,0,0" />
-
-                    <!-- Collapsible Metrics Body -->
-                    <StackPanel Margin="0,8,0,0">
-                        <StackPanel.Style>
-                            <Style TargetType="StackPanel">
-                                <Setter Property="Visibility" Value="Visible" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsMonitorCollapsed}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-
-                        <!-- 3 Equal-Width Compact Metric Cards -->
-                        <UniformGrid Columns="3" Rows="1">
-                            <!-- CPU -->
-                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="6"
-                                    Padding="8,6"
-                                    Margin="0,0,4,0">
-                                <StackPanel>
-                                    <Grid>
-                                        <TextBlock Text="CPU"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding CpuCoresText}"
-                                                   Style="{StaticResource TabularTextStyle}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="{Binding CpuPercentText}"
-                                               Style="{StaticResource TabularTextStyle}"
-                                               FontSize="{StaticResource FontSizeSection}"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                               Margin="0,2,0,5" />
-                                    <ProgressBar Value="{Binding CpuPercent, Mode=OneWay}"
-                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- Memory -->
-                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="6"
-                                    Padding="8,6"
-                                    Margin="2,0">
-                                <StackPanel>
-                                    <Grid>
-                                        <TextBlock Text="内存"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding MemPercentText}"
-                                                   Style="{StaticResource TabularTextStyle}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="{Binding MemDetailText}"
-                                               Style="{StaticResource TabularTextStyle}"
-                                               FontSize="{StaticResource FontSizeBody}"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Margin="0,3,0,5" />
-                                    <ProgressBar Value="{Binding MemPercent, Mode=OneWay}"
-                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
-                                </StackPanel>
-                            </Border>
-
-                            <!-- External Drive / Disk -->
-                            <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                    CornerRadius="6"
-                                    Padding="8,6"
-                                    Margin="4,0,0,0">
-                                <StackPanel>
-                                    <Grid>
-                                        <TextBlock Text="{Binding DiskCardTitle}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock Text="{Binding DiskPercentText}"
-                                                   Style="{StaticResource TabularTextStyle}"
-                                                   FontSize="{StaticResource FontSizeMeta}"
-                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
-                                                   HorizontalAlignment="Right" />
-                                    </Grid>
-                                    <TextBlock Text="{Binding DiskDetailText}"
-                                               Style="{StaticResource TabularTextStyle}"
-                                               FontSize="{StaticResource FontSizeBody}"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
-                                               TextTrimming="CharacterEllipsis"
-                                               Margin="0,3,0,5" />
-                                    <ProgressBar Value="{Binding DiskPercent, Mode=OneWay}"
-                                                 Style="{StaticResource ThinMetricProgressBarStyle}" />
-                                </StackPanel>
-                            </Border>
-                        </UniformGrid>
-
-                        <!-- Load Avg + Network Speed Row -->
-                        <Grid Margin="2,7,2,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="Auto" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0"
-                                       Text="{Binding LoadText}"
-                                       Style="{StaticResource TabularTextStyle}"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                            <TextBlock Grid.Column="1"
-                                       Text="{Binding NetSpeedText}"
-                                       Style="{StaticResource TabularTextStyle}"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                       HorizontalAlignment="Right" />
-                        </Grid>
-                    </StackPanel>
+                               Margin="2,5,0,0" />
                 </StackPanel>
             </Border>
 
@@ -958,6 +900,7 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Button Grid.Column="0"
                             Command="{Binding CancelConfigCommand}"
@@ -968,11 +911,21 @@
                         <ui:SymbolIcon Symbol="ArrowLeft16" FontSize="13" />
                     </Button>
                     <TextBlock Grid.Column="1"
-                               Text="Linux 服务器连接设置"
+                               Text="{Binding ConfigHeaderTitle}"
                                FontSize="{StaticResource FontSizeSection}"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               TextTrimming="CharacterEllipsis"
                                VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Command="{Binding ClearServerConfigCommand}"
+                            Visibility="{Binding CanDeleteEditingServer, Converter={StaticResource BoolToVis}}"
+                            Style="{StaticResource CompactPillButtonStyle}"
+                            Height="22"
+                            Padding="7,0"
+                            Content="删除"
+                            Foreground="#E5534B"
+                            ToolTip="删除当前服务器配置" />
                 </Grid>
 
                 <!-- Scrollable Config Fields -->
