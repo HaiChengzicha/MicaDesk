@@ -1,10 +1,10 @@
-# MicaDesk 1.0
+# MicaDesk v1.0.4
 
 面向学生的轻量模块化 Windows 11 半透明桌面工作台（原生 `.NET 8` / `WPF`，零 `WebView2` 常驻，基于 MIT 协议开源）。
 
 所有桌面标签与概览小组件均支持**按需开启、自由排序、零资源浪费**：关闭模块后自动隐藏对应入口（含托盘与拖拽上传入口），并停止后台定时轮询与联网请求。默认仅开启学生高频模块，`网盘` 模块默认关闭（从 v2 升级时，若检测到已有 `server.json` 则自动保留开启）。
 
-当前版本为 `v1.0.2`，可使用 `MicaDesk\publish.ps1` 在本地构建单文件发布程序 `MicaDesk.exe`（构建产物与本地备份已通过 `.gitignore` 排除，不纳入仓库版本控制）。
+当前版本为 `v1.0.4`，可使用 `MicaDesk\publish.ps1` 在本地构建单文件发布程序 `MicaDesk.exe`（构建产物与本地备份已通过 `.gitignore` 排除，不纳入仓库版本控制）。
 
 ---
 
@@ -53,6 +53,8 @@ MicaDesk/
     ├── app.manifest
     ├── publish.ps1                       # 轻量 / 自包含单文件发布脚本
     ├── App.xaml / App.xaml.cs            # DI 容器、v2→v3 配置迁移、托盘与窗口协调
+    ├── Controls/
+    │   └── WeatherBackdropControl.cs     # 桌面卡片动态天气背景控件
     ├── Helpers/
     │   ├── FormatHelper.cs
     │   ├── IPopupGuardHost.cs

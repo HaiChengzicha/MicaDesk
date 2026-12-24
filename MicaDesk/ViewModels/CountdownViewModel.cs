@@ -394,7 +394,6 @@ public partial class CountdownViewModel : ObservableObject, IDisposable
         };
         _liveTickTimer.Tick += (_, _) => TickLiveRemaining();
 
-        _scheduleViewModel.SchedulesMutated += RebuildCards;
         _specialDateStorage.SpecialDatesChanged += OnExternalSpecialDatesChanged;
         _storageService.CountdownsChanged += OnExternalCountdownsChanged;
         RebuildCards();
@@ -642,28 +641,7 @@ public partial class CountdownViewModel : ObservableObject, IDisposable
         var now = DateTime.Now;
         var merged = new List<CountdownCardViewModel>();
 
-        // 1. Auto-sync pending important DDLs from Schedule tab
-        foreach (var sched in _scheduleViewModel.GetAllItemsSnapshot())
-        {
-            if (sched.Done || !sched.IsDdl)
-            {
-                continue;
-            }
-
-            var card = new CountdownCardViewModel(OnScheduleDdlComplete, OnTogglePinCard)
-            {
-                Id = sched.Id,
-                Title = sched.Title,
-                TargetDateTime = sched.EffectiveDeadline,
-                CreatedAt = sched.CreatedAt,
-                HasSpecificTime = sched.Time.HasValue,
-                IsFromScheduleDdl = true
-            };
-            card.UpdateRemaining(now);
-            merged.Add(card);
-        }
-
-        // 2. Standalone custom countdown & count-up items
+        // 1. Standalone custom countdown & count-up items
         foreach (var custom in _customItems)
         {
             string subtitle = custom.IsCountUp
@@ -839,11 +817,6 @@ public partial class CountdownViewModel : ObservableObject, IDisposable
         _settingsService.Save();
         _selectedFeaturedId = alreadyPinned ? null : card.Id;
         RebuildCards();
-    }
-
-    private void OnScheduleDdlComplete(CountdownCardViewModel card)
-    {
-        _scheduleViewModel.MarkCompletedById(card.Id);
     }
 
     private void OnCustomCountdownDelete(CountdownCardViewModel card)
@@ -1041,7 +1014,6 @@ public partial class CountdownViewModel : ObservableObject, IDisposable
         if (_disposed) return;
         _disposed = true;
         _liveTickTimer.Stop();
-        _scheduleViewModel.SchedulesMutated -= RebuildCards;
         _specialDateStorage.SpecialDatesChanged -= OnExternalSpecialDatesChanged;
         _storageService.CountdownsChanged -= OnExternalCountdownsChanged;
     }

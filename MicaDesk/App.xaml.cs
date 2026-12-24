@@ -214,7 +214,7 @@ public partial class App : Application
             bool ok = _desktopHubWindow.RebindToggleHotkey(preset);
             if (ok)
             {
-                _trayIconService.UpdateTooltip($"MicaDesk 3.0 ({preset})");
+                _trayIconService.UpdateTooltip($"MicaDesk 1.0.4 ({preset})");
             }
             return ok;
         };
@@ -254,7 +254,7 @@ public partial class App : Application
         var contextMenu = BuildTrayContextMenu(mainViewModel);
         _trayIconService.BeforeMenuOpen += () => SyncTrayMenuState(mainViewModel);
         _trayIconService.LeftClicked += () => _desktopHubWindow.ToggleElevation();
-        _trayIconService.Initialize(contextMenu, $"MicaDesk 3.0 ({mainViewModel.ToggleHotkeyText})");
+        _trayIconService.Initialize(contextMenu, $"MicaDesk 1.0.4 ({mainViewModel.ToggleHotkeyText})");
     }
 
     private void OpenOrFocusStudioWindow(int? sectionIndex = null)

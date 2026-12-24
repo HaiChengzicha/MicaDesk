@@ -1347,7 +1347,7 @@
                             <Border Style="{StaticResource StudioCardStyle}">
                                 <StackPanel>
                                     <TextBlock Text="关于与开源隐私说明" FontWeight="SemiBold" Margin="0,0,0,6" />
-                                    <TextBlock Text="MicaDesk 3.0.0 — 面向学生的轻量模块化 Windows 11 桌面工作台（MIT License）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                                    <TextBlock Text="MicaDesk 1.0.4 — 面向学生的轻量模块化 Windows 11 桌面工作台（MIT License）" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
                                     <TextBlock Text="原生 WPF / .NET 8 · 零 WebView2 常驻 · DPAPI 凭据加密 · 关闭模块即停止对应联网与定时任务" FontSize="{StaticResource FontSizeMeta}" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,3,0,0" TextWrapping="Wrap" />
                                     <TextBlock Text="外部接口仅用于按需开启的组件：Open-Meteo（天气与城市搜索）、公网 IP 查询服务、timor.tech / holiday-cn（法定节假日）。JSON 备份默认不包含 server.json 中的 SSH 凭据。" FontSize="10.5" Foreground="{DynamicResource TextFillColorTertiaryBrush}" Margin="0,6,0,0" TextWrapping="Wrap" />
                                 </StackPanel>

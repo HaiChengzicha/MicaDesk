@@ -8,7 +8,7 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>MicaDesk</AssemblyName>
     <RootNamespace>MicaDesk</RootNamespace>
-    <Version>3.0.0</Version>
+    <Version>1.0.4</Version>
     <Product>MicaDesk</Product>
     <Description>面向学生的轻量模块化 Windows 11 桌面工作台（日程 / 课程表 / 倒计时 / 可选服务器网盘）</Description>
     <ApplicationManifest>app.manifest</ApplicationManifest>

@@ -728,6 +728,7 @@
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
                                                                 <ColumnDefinition Width="Auto" />
+                                                                <ColumnDefinition Width="Auto" />
                                                             </Grid.ColumnDefinitions>
 
                                                             <!-- 2px Accent Bar on the far left for pending important DDL -->
@@ -783,9 +784,33 @@
                                                                        Foreground="{DynamicResource TextFillColorSecondaryBrush}"
                                                                        VerticalAlignment="Center" />
 
+                                                            <!-- Toggle DDL button shown on row hover -->
+                                                            <Button x:Name="ToggleDdlBtn"
+                                                                    Grid.Column="4"
+                                                                    Command="{Binding ToggleDdlCommand}"
+                                                                    Style="{StaticResource SmallIconButtonStyle}"
+                                                                    Width="20"
+                                                                    Height="20"
+                                                                    Margin="3,0,0,0"
+                                                                    Visibility="Collapsed"
+                                                                    ToolTip="{Binding ToggleDdlTooltip}">
+                                                                <ui:SymbolIcon Symbol="Important16" FontSize="11.5">
+                                                                    <ui:SymbolIcon.Style>
+                                                                        <Style TargetType="ui:SymbolIcon">
+                                                                            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                                            <Style.Triggers>
+                                                                                <DataTrigger Binding="{Binding IsDdl}" Value="True">
+                                                                                    <Setter Property="Foreground" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                                                </DataTrigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </ui:SymbolIcon.Style>
+                                                                </ui:SymbolIcon>
+                                                            </Button>
+
                                                             <!-- Expand / Add Sub-task Toggle Button -->
                                                             <Button x:Name="ExpandSubTaskBtn"
-                                                                    Grid.Column="4"
+                                                                    Grid.Column="5"
                                                                     Command="{Binding ToggleExpandCommand}"
                                                                     Click="OnToggleExpandSubTaskClicked"
                                                                     Width="20"
@@ -829,7 +854,7 @@
 
                                                             <!-- Delete button shown only on row hover -->
                                                             <Button x:Name="DeleteBtn"
-                                                                    Grid.Column="5"
+                                                                    Grid.Column="6"
                                                                     Command="{Binding DeleteCommand}"
                                                                     Style="{StaticResource SmallIconButtonStyle}"
                                                                     Width="20"
@@ -1011,6 +1036,7 @@
                                                 <DataTemplate.Triggers>
                                                     <Trigger SourceName="RowBorder" Property="IsMouseOver" Value="True">
                                                         <Setter TargetName="RowBorder" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                                        <Setter TargetName="ToggleDdlBtn" Property="Visibility" Value="Visible" />
                                                         <Setter TargetName="DeleteBtn" Property="Visibility" Value="Visible" />
                                                     </Trigger>
                                                     <DataTrigger Binding="{Binding IsPendingDdl}" Value="True">

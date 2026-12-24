@@ -72,6 +72,7 @@ public sealed partial class ScheduleSubTaskViewModel : ObservableObject
 public sealed partial class ScheduleEntryViewModel : ObservableObject
 {
     private readonly Action<ScheduleEntryViewModel> _onToggleDone;
+    private readonly Action<ScheduleEntryViewModel> _onToggleDdl;
     private readonly Action<ScheduleEntryViewModel> _onDelete;
     private readonly Action<ScheduleEntryViewModel> _onSubTasksChanged;
     private readonly Action<string, bool> _onExpandedChanged;
@@ -82,6 +83,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
     public string Title => Model.Title;
     public bool IsDdl => Model.IsDdl;
     public bool IsPendingDdl => Model.IsDdl && !Done;
+    public string ToggleDdlTooltip => Model.IsDdl ? "取消 DDL 标记" : "设为重要 DDL";
     public bool IsOverduePastDay => !Done && Model.Date < DateOnly.FromDateTime(DateTime.Today);
     public bool IsOverduePending { get; }
     public string CountdownText { get; }
@@ -107,6 +109,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
         DateTime now,
         bool isExpanded,
         Action<ScheduleEntryViewModel> onToggleDone,
+        Action<ScheduleEntryViewModel> onToggleDdl,
         Action<ScheduleEntryViewModel> onDelete,
         Action<ScheduleEntryViewModel> onSubTasksChanged,
         Action<string, bool> onExpandedChanged)
@@ -115,6 +118,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
         _done = model.Done;
         _isExpanded = isExpanded;
         _onToggleDone = onToggleDone;
+        _onToggleDdl = onToggleDdl;
         _onDelete = onDelete;
         _onSubTasksChanged = onSubTasksChanged;
         _onExpandedChanged = onExpandedChanged;
@@ -191,6 +195,12 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(HasSubTasks));
         OnPropertyChanged(nameof(SubTaskProgressText));
+    }
+
+    [RelayCommand]
+    private void ToggleDdl()
+    {
+        _onToggleDdl(this);
     }
 
     [RelayCommand]
@@ -747,6 +757,19 @@ public partial class ScheduleViewModel : ObservableObject
         SchedulesMutated?.Invoke();
     }
 
+    private void OnEntryToggleDdl(ScheduleEntryViewModel entry)
+    {
+        entry.Model.IsDdl = !entry.Model.IsDdl;
+        if (entry.Model.IsDdl)
+        {
+            entry.Model.NotifiedOneDay = false;
+            entry.Model.NotifiedOneHour = false;
+        }
+        _storageService.SaveAll(_allItems);
+        RebuildAll();
+        SchedulesMutated?.Invoke();
+    }
+
     private void OnEntryDelete(ScheduleEntryViewModel entry)
     {
         _expandedItemIds.Remove(entry.Id);
@@ -887,6 +910,7 @@ public partial class ScheduleViewModel : ObservableObject
                         now,
                         _expandedItemIds.Contains(item.Id),
                         OnEntryToggleDone,
+                        OnEntryToggleDdl,
                         OnEntryDelete,
                         OnEntrySubTasksChanged,
                         OnEntryExpandedChanged));
@@ -934,6 +958,7 @@ public partial class ScheduleViewModel : ObservableObject
                 now,
                 _expandedItemIds.Contains(item.Id),
                 OnEntryToggleDone,
+                OnEntryToggleDdl,
                 OnEntryDelete,
                 OnEntrySubTasksChanged,
                 OnEntryExpandedChanged));

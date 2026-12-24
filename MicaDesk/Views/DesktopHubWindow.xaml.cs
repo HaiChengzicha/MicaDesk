@@ -63,7 +63,9 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private bool _pendingReturnToDesktopBottom;
     private bool _isAutoReturningToOverview;
     private bool _suppressSelfSettingsReload;
+    private bool _suppressContentSizeChanged;
     private bool _hasCompletedInitialLoad;
+    private long _suppressActivateUntilTick;
 
     // Single unified transition clock & state machine (replaces competing BeginAnimations + delay timers)
     private HubVisualState _visualState = HubVisualState.Expanded;
@@ -152,6 +154,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         Activated += (_, _) =>
         {
+            if (!_isTopBarVisible && Environment.TickCount64 < _suppressActivateUntilTick)
+            {
+                return;
+            }
             ++_deactivateCheckVersion;
             _deactivateTimer.Stop();
             _isUserInteracting = true;
@@ -165,6 +171,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         PreviewMouseDown += (_, e) =>
         {
+            if (!_isTopBarVisible && e.OriginalSource is DependencyObject dep && IsInsideOverviewTaskCheckBox(dep))
+            {
+                return;
+            }
             if (e.ClickCount == 1)
             {
                 _wasCompactOnPointerDown = !_widgetViewModel.IsHubExpanded;
@@ -686,36 +696,57 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
                 _preExpandTop = Top;
             }
 
+            // Start opacity at 0.25 from compact so unfolding regions are immediately filled (zero blank-air flash!)
+            _fadeStartTopBarOp = _visualState == HubVisualState.Compact ? 0.25 : curTopOp;
+            _fadeStartBottomBarOp = _visualState == HubVisualState.Compact ? 0.25 : curBotOp;
+            _fadeStartDetailOp = _visualState == HubVisualState.Compact ? 0.25 : curDetailOp;
+
             TopBarBorder.Opacity = _fadeStartTopBarOp;
             BottomTabBarBorder.Opacity = _fadeStartBottomBarOp;
             SetExpandedDetailsOpacity(_fadeStartDetailOp);
 
-            // Measure exact expanded height with ScaleY=1 before resetting to curDetailScale (zero Frame-0 jump!)
-            _widgetViewModel.IsHubExpanded = true;
-            SetExpandedDetailsScale(1.0);
-            if (_viewModel.IsOverviewTabActive)
+            // Measure exact expanded height with ScaleY=1 without triggering OnOverviewContentSizeChanged re-entrancy
+            _suppressContentSizeChanged = true;
+            try
             {
-                OverviewContentStack.InvalidateMeasure();
-                OverviewContentStack.UpdateLayout();
+                _widgetViewModel.IsHubExpanded = true;
+                SetExpandedDetailsScale(1.0);
+                if (_viewModel.IsOverviewTabActive)
+                {
+                    OverviewContentStack.InvalidateMeasure();
+                    OverviewContentStack.UpdateLayout();
+                }
+                PrepareHeightEndpoints();
+                SetExpandedDetailsScale(_animStartDetailScale);
             }
-            PrepareHeightEndpoints();
-            SetExpandedDetailsScale(_animStartDetailScale);
+            finally
+            {
+                _suppressContentSizeChanged = false;
+            }
 
-            StartUnifiedTransition(HubVisualState.Expanding, durationMs: 210.0);
+            StartUnifiedTransition(HubVisualState.Expanding, durationMs: 200.0);
         }
         else
         {
-            // Measure exact compact height with ScaleY=0 before restoring curDetailScale (zero Frame-0 jump!)
-            SetExpandedDetailsScale(0.0);
-            if (_viewModel.IsOverviewTabActive)
+            // Measure exact compact height with ScaleY=0 without triggering OnOverviewContentSizeChanged re-entrancy
+            _suppressContentSizeChanged = true;
+            try
             {
-                OverviewContentStack.InvalidateMeasure();
-                OverviewContentStack.UpdateLayout();
+                SetExpandedDetailsScale(0.0);
+                if (_viewModel.IsOverviewTabActive)
+                {
+                    OverviewContentStack.InvalidateMeasure();
+                    OverviewContentStack.UpdateLayout();
+                }
+                PrepareHeightEndpoints(desiredTopOverride: _preExpandTop);
+                SetExpandedDetailsScale(_animStartDetailScale);
             }
-            PrepareHeightEndpoints(desiredTopOverride: _preExpandTop);
-            SetExpandedDetailsScale(_animStartDetailScale);
+            finally
+            {
+                _suppressContentSizeChanged = false;
+            }
 
-            StartUnifiedTransition(HubVisualState.Collapsing, durationMs: 190.0);
+            StartUnifiedTransition(HubVisualState.Collapsing, durationMs: 185.0);
             _heightResizeActive = true;
         }
     }
@@ -811,29 +842,29 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
         if (_visualState == HubVisualState.Expanding)
         {
-            // Single continuous smooth unfold: TopBar + BottomTabBar + Detail ScaleY + Window Height in lockstep
+            // Single continuous smooth unfold: Opacity leads slightly so unfolding areas are never empty air
             double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
             double ease = EaseOutCubic(t);
+            double opEase = EaseOutCubic(Math.Clamp(elapsed / (_transitionDurationMs * 0.65), 0.0, 1.0));
 
             TopBarBorder.Height = Lerp(_animStartTopBarH, _animTargetTopBarH, ease);
             BottomTabBarBorder.Height = Lerp(_animStartBotBarH, _animTargetBotBarH, ease);
             SetExpandedDetailsScale(Lerp(_animStartDetailScale, _animTargetDetailScale, ease));
 
-            _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
-            _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
-            Win32WindowHelper.ResizeWindowFastDips(this, Left, _animCurrentTop, Width, _animCurrentHeight, ref _lastAnimPxY, ref _lastAnimPxH);
-
-            double opEase = EaseOutCubic(Math.Clamp((elapsed - 20.0) / Math.Max(1.0, _transitionDurationMs - 20.0), 0.0, 1.0));
             TopBarBorder.Opacity = Lerp(_fadeStartTopBarOp, 1.0, opEase);
-            TopBarTransform.Y = -3.0 * (1.0 - opEase);
+            TopBarTransform.Y = 0;
 
             if (_isBottomBarVisible)
             {
                 BottomTabBarBorder.Opacity = Lerp(_fadeStartBottomBarOp, 1.0, opEase);
-                BottomTabBarTransform.Y = 4.0 * (1.0 - opEase);
+                BottomTabBarTransform.Y = 0;
             }
 
             SetExpandedDetailsOpacity(Lerp(_fadeStartDetailOp, 1.0, opEase));
+
+            _animCurrentHeight = _animStartHeight + (_animTargetHeight - _animStartHeight) * ease;
+            _animCurrentTop = _animStartTop + (_animTargetTop - _animStartTop) * ease;
+            Win32WindowHelper.ResizeWindowFastDips(this, Left, _animCurrentTop, Width, _animCurrentHeight, ref _lastAnimPxY, ref _lastAnimPxH);
 
             if (t >= 1.0)
             {
@@ -842,10 +873,10 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
         }
         else if (_visualState == HubVisualState.Collapsing)
         {
-            // Single continuous smooth fold: chrome bars + detail headers fade & retract smoothly in lockstep
+            // Single continuous smooth fold: opacity fades in lockstep with height (no early blank-gap flash)
             double t = Math.Clamp(elapsed / _transitionDurationMs, 0.0, 1.0);
             double ease = EaseOutCubic(t);
-            double invOp = 1.0 - EaseOutCubic(Math.Clamp(elapsed / (_transitionDurationMs * 0.65), 0.0, 1.0));
+            double invOp = 1.0 - ease;
 
             TopBarBorder.Opacity = _fadeStartTopBarOp * invOp;
             BottomTabBarBorder.Opacity = _fadeStartBottomBarOp * invOp;
@@ -1052,7 +1083,7 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
 
     private void OnOverviewContentSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        if (!IsLoaded || !_viewModel.IsOverviewTabActive || _isDragging || _transitionActive) return;
+        if (!IsLoaded || !_viewModel.IsOverviewTabActive || _isDragging || _transitionActive || _suppressContentSizeChanged) return;
         double target = TargetHeightForCurrentTab();
         if (Math.Abs(target - Height) > 1.5)
         {
@@ -1902,11 +1933,56 @@ public partial class DesktopHubWindow : Window, IPopupGuardHost
     private void OnMenuHideHubClicked(object sender, RoutedEventArgs e) => HideHub();
 
     private const int WM_MOUSEACTIVATE = 0x0021;
+    private const int MA_NOACTIVATE = 3;
+
+    private bool IsCursorOverOverviewTaskCheckBox()
+    {
+        if (!_viewModel.IsOverviewTabActive) return false;
+        if (Mouse.DirectlyOver is DependencyObject direct && IsInsideOverviewTaskCheckBox(direct))
+        {
+            return true;
+        }
+        if (!Win32WindowHelper.GetCursorPos(out var pt)) return false;
+        try
+        {
+            var clientPt = PointFromScreen(new Point(pt.X, pt.Y));
+            var hit = VisualTreeHelper.HitTest(this, clientPt);
+            return hit?.VisualHit != null && IsInsideOverviewTaskCheckBox(hit.VisualHit);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static bool IsInsideOverviewTaskCheckBox(DependencyObject? source)
+    {
+        var current = source;
+        while (current != null)
+        {
+            if (current is CheckBox cb && cb.DataContext is WidgetTaskItem)
+            {
+                return true;
+            }
+            current = current is Visual
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+        return false;
+    }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg == WM_MOUSEACTIVATE)
         {
+            // Allow clicking task checkboxes directly in compact resting state without activating/expanding the card
+            if (!_isTopBarVisible && IsCursorOverOverviewTaskCheckBox())
+            {
+                _suppressActivateUntilTick = Environment.TickCount64 + 300;
+                handled = true;
+                return new IntPtr(MA_NOACTIVATE);
+            }
+
             ++_deactivateCheckVersion;
             _deactivateTimer.Stop();
             bool needWake = !_isUserInteracting || (!_viewModel.IsPinned && !_viewModel.IsElevated);
