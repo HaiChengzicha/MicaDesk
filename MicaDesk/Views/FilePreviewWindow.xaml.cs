@@ -122,7 +122,18 @@ public partial class FilePreviewWindow : Window
         Win32WindowHelper.ApplyToolWindowStyle(this, noActivate: false, stripSystemButtons: true);
         Activate();
 
-        await LoadContentAsync(item, ct);
+        try
+        {
+            await LoadContentAsync(item, ct);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!ct.IsCancellationRequested)
+            {
+                ShowFallback(item, "无法加载预览", ex.Message);
+            }
+        }
     }
 
     private CancellationTokenSource ResetLoadCts()

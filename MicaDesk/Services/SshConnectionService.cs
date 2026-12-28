@@ -15,20 +15,26 @@ public sealed class SshConnectionService : IDisposable
     private readonly CredentialVault _vault;
     private readonly SemaphoreSlim _sshLock = new(1, 1);
     private readonly SemaphoreSlim _sftpLock = new(1, 1);
+    private readonly CancellationTokenSource _disposeCts = new();
+    private readonly CancellationToken _disposeToken;
 
     private volatile ServerProfile? _activeProfile;
     private SshClient? _sshClient;
     private SftpClient? _sftpClient;
-    private volatile bool _disposed;
+    private int _disposed;
+
+    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     public bool IsConnected
     {
         get
         {
-            if (_disposed) return false;
+            if (IsDisposed) return false;
             try
             {
-                return (_sshClient?.IsConnected == true) || (_sftpClient?.IsConnected == true);
+                var ssh = Volatile.Read(ref _sshClient);
+                var sftp = Volatile.Read(ref _sftpClient);
+                return (ssh?.IsConnected == true) || (sftp?.IsConnected == true);
             }
             catch (ObjectDisposedException)
             {
@@ -40,6 +46,16 @@ public sealed class SshConnectionService : IDisposable
     public SshConnectionService(CredentialVault vault)
     {
         _vault = vault;
+        _disposeToken = _disposeCts.Token;
+    }
+
+    public string ActiveProfileKey
+    {
+        get
+        {
+            var p = _activeProfile;
+            return p == null ? string.Empty : $"{p.Host?.Trim()}|{p.Port}|{p.Username?.Trim()}";
+        }
     }
 
     public void SetActiveProfile(ServerProfile profile)
@@ -95,9 +111,16 @@ public sealed class SshConnectionService : IDisposable
             var kbAuth = new KeyboardInteractiveAuthenticationMethod(username);
             kbAuth.AuthenticationPrompt += (_, args) =>
             {
+                // Only answer password prompts; leave OTP / 2FA prompts untouched
                 foreach (var prompt in args.Prompts)
                 {
-                    prompt.Response = password;
+                    string req = prompt.Request ?? string.Empty;
+                    if (args.Prompts.Count() == 1 ||
+                        req.Contains("password", StringComparison.OrdinalIgnoreCase) ||
+                        req.Contains("密码", StringComparison.Ordinal))
+                    {
+                        prompt.Response = password;
+                    }
                 }
             };
             authMethods.Add(kbAuth);
@@ -143,22 +166,27 @@ public sealed class SshConnectionService : IDisposable
 
     public async Task<(string Output, int LatencyMs)> RunCommandWithReconnectAsync(string commandText, CancellationToken ct)
     {
-        await _sshLock.WaitAsync(ct).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _disposeToken);
+        var linkedCt = linkedCts.Token;
+
+        await _sshLock.WaitAsync(linkedCt).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 try
                 {
-                    var client = await EnsureSshConnectedLockedAsync(ct).ConfigureAwait(false);
+                    var client = await EnsureSshConnectedLockedAsync(linkedCt).ConfigureAwait(false);
                     var sw = Stopwatch.StartNew();
                     using var cmd = client.CreateCommand(commandText);
                     cmd.CommandTimeout = TimeSpan.FromSeconds(8);
-                    string result = await Task.Run(() => cmd.Execute(), ct).ConfigureAwait(false);
+                    string result = await Task.Run(() => cmd.Execute(), linkedCt).ConfigureAwait(false);
                     sw.Stop();
                     return (result, (int)Math.Max(1, sw.ElapsedMilliseconds));
                 }
-                catch (Exception ex) when (attempt == 0 && IsTransientConnectionError(ex) && !ct.IsCancellationRequested)
+                catch (Exception ex) when (attempt == 0 && IsTransientConnectionError(ex) && !linkedCt.IsCancellationRequested)
                 {
                     DisposeSshLocked();
                 }
@@ -174,17 +202,22 @@ public sealed class SshConnectionService : IDisposable
 
     public async Task<T> ExecuteSftpWithReconnectAsync<T>(Func<SftpClient, T> action, CancellationToken ct)
     {
-        await _sftpLock.WaitAsync(ct).ConfigureAwait(false);
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _disposeToken);
+        var linkedCt = linkedCts.Token;
+
+        await _sftpLock.WaitAsync(linkedCt).ConfigureAwait(false);
         try
         {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
             for (int attempt = 0; attempt < 2; attempt++)
             {
                 try
                 {
-                    var client = await EnsureSftpConnectedLockedAsync(ct).ConfigureAwait(false);
-                    return await Task.Run(() => action(client), ct).ConfigureAwait(false);
+                    var client = await EnsureSftpConnectedLockedAsync(linkedCt).ConfigureAwait(false);
+                    return await Task.Run(() => action(client), linkedCt).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (attempt == 0 && IsTransientConnectionError(ex) && !ct.IsCancellationRequested)
+                catch (Exception ex) when (attempt == 0 && IsTransientConnectionError(ex) && !linkedCt.IsCancellationRequested)
                 {
                     DisposeSftpLocked();
                 }
@@ -204,7 +237,8 @@ public sealed class SshConnectionService : IDisposable
     /// </summary>
     public async Task<SftpClient> OpenDedicatedTransferClientAsync(CancellationToken ct)
     {
-        if (_disposed) throw new ObjectDisposedException(nameof(SshConnectionService));
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(ct, _disposeToken);
         var profile = _activeProfile ?? throw new InvalidOperationException("尚未配置服务器连接。");
         var connInfo = BuildConnectionInfo(profile);
         var client = new SftpClient(connInfo)
@@ -214,7 +248,12 @@ public sealed class SshConnectionService : IDisposable
         };
         try
         {
-            await client.ConnectAsync(ct).ConfigureAwait(false);
+            await client.ConnectAsync(linkedCts.Token).ConfigureAwait(false);
+            if (IsDisposed)
+            {
+                try { client.Dispose(); } catch { }
+                throw new ObjectDisposedException(nameof(SshConnectionService));
+            }
             return client;
         }
         catch
@@ -249,6 +288,7 @@ public sealed class SshConnectionService : IDisposable
 
     private async Task<SshClient> EnsureSshConnectedLockedAsync(CancellationToken ct)
     {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
         if (_sshClient is { IsConnected: true })
         {
             return _sshClient;
@@ -264,6 +304,11 @@ public sealed class SshConnectionService : IDisposable
         try
         {
             await client.ConnectAsync(ct).ConfigureAwait(false);
+            if (IsDisposed)
+            {
+                try { client.Dispose(); } catch { }
+                throw new ObjectDisposedException(nameof(SshConnectionService));
+            }
             _sshClient = client;
             return client;
         }
@@ -276,6 +321,7 @@ public sealed class SshConnectionService : IDisposable
 
     private async Task<SftpClient> EnsureSftpConnectedLockedAsync(CancellationToken ct)
     {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
         if (_sftpClient is { IsConnected: true })
         {
             return _sftpClient;
@@ -292,6 +338,11 @@ public sealed class SshConnectionService : IDisposable
         try
         {
             await client.ConnectAsync(ct).ConfigureAwait(false);
+            if (IsDisposed)
+            {
+                try { client.Dispose(); } catch { }
+                throw new ObjectDisposedException(nameof(SshConnectionService));
+            }
             _sftpClient = client;
             return client;
         }
@@ -332,7 +383,7 @@ public sealed class SshConnectionService : IDisposable
 
     private bool IsTransientConnectionError(Exception ex)
     {
-        if (_disposed) return false;
+        if (IsDisposed) return false;
         return ex is SshConnectionException
             or SshOperationTimeoutException
             or SocketException
@@ -341,9 +392,31 @@ public sealed class SshConnectionService : IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        DisposeSshLocked();
-        DisposeSftpLocked();
+        if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+
+        // Cancel in-flight waits and connects first so locks drain promptly.
+        // Intentionally leave _sshLock, _sftpLock, and _disposeCts undisposed
+        // (none hold OS WaitHandles) to avoid ObjectDisposedException races.
+        try { _disposeCts.Cancel(); } catch { }
+
+        _sshLock.Wait();
+        try
+        {
+            DisposeSshLocked();
+        }
+        finally
+        {
+            _sshLock.Release();
+        }
+
+        _sftpLock.Wait();
+        try
+        {
+            DisposeSftpLocked();
+        }
+        finally
+        {
+            _sftpLock.Release();
+        }
     }
 }

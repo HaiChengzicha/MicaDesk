@@ -14,7 +14,13 @@ public sealed class SettingsService
     private readonly string _settingsPath;
     private readonly object _syncLock = new();
 
-    public AppSettings Current { get; private set; }
+    private volatile AppSettings _current = null!;
+
+    public AppSettings Current
+    {
+        get => _current;
+        private set => _current = value;
+    }
 
     public event Action? SettingsChanged;
 

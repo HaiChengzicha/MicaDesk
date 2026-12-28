@@ -113,8 +113,10 @@ public sealed class HotkeyAndStartupService : IDisposable
             if (enabled)
             {
                 var exePath = Environment.ProcessPath;
-                if (string.IsNullOrWhiteSpace(exePath))
+                if (string.IsNullOrWhiteSpace(exePath) ||
+                    string.Equals(System.IO.Path.GetFileNameWithoutExtension(exePath), "dotnet", StringComparison.OrdinalIgnoreCase))
                 {
+                    // Running via 'dotnet run'/host: don't register the dotnet host as the startup item
                     return false;
                 }
 

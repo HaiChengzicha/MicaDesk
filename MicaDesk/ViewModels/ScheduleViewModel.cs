@@ -7,6 +7,25 @@ using MicaDesk.Services;
 
 namespace MicaDesk.ViewModels;
 
+public enum ScheduleDragHoverZone
+{
+    None,
+    CalendarDay,
+    ScheduleGroup,
+    QuickDropOption,
+    TodayNavButton
+}
+
+public sealed partial class QuickDropOptionViewModel : ObservableObject
+{
+    public string Label { get; init; } = string.Empty;
+    public string DateHint { get; init; } = string.Empty;
+    public DateOnly TargetDate { get; init; }
+
+    [ObservableProperty]
+    private bool _isDropTargetHighlighted;
+}
+
 public sealed partial class ThreeWeekDayViewModel : ObservableObject
 {
     public DateOnly Date { get; init; }
@@ -18,6 +37,12 @@ public sealed partial class ThreeWeekDayViewModel : ObservableObject
     public bool HasPendingDdl { get; init; }
     public bool HasPendingNormal { get; init; }
     public string TooltipText { get; init; } = string.Empty;
+
+    [ObservableProperty]
+    private bool _isValidDropTarget;
+
+    [ObservableProperty]
+    private bool _isDropTargetHighlighted;
 }
 
 public sealed partial class PickerDayViewModel : ObservableObject
@@ -83,6 +108,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
     public string Title => Model.Title;
     public bool IsDdl => Model.IsDdl;
     public bool IsPendingDdl => Model.IsDdl && !Done;
+    public bool CanDragReschedule => !Done;
     public string ToggleDdlTooltip => Model.IsDdl ? "取消 DDL 标记" : "设为重要 DDL";
     public bool IsOverduePastDay => !Done && Model.Date < DateOnly.FromDateTime(DateTime.Today);
     public bool IsOverduePending { get; }
@@ -96,7 +122,12 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsPendingDdl))]
+    [NotifyPropertyChangedFor(nameof(CanDragReschedule))]
+    [NotifyPropertyChangedFor(nameof(IsOverduePastDay))]
     private bool _done;
+
+    [ObservableProperty]
+    private bool _isDragging;
 
     [ObservableProperty]
     private bool _isExpanded;
@@ -130,7 +161,7 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
         }
 
         (CountdownText, IsOverduePending) = FormatCountdown(model, now);
-        TooltipText = BuildTooltip(model);
+        TooltipText = BuildTooltip(model, IsOverduePending);
     }
 
     partial void OnDoneChanged(bool value)
@@ -251,12 +282,15 @@ public sealed partial class ScheduleEntryViewModel : ObservableObject
         return ($"已过 {overdueDays} 天", !item.Done);
     }
 
-    private static string BuildTooltip(ScheduleItem item)
+    private static string BuildTooltip(ScheduleItem item, bool isOverduePending)
     {
         string datePart = item.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         string timePart = item.Time.HasValue ? $" {item.Time.Value:HH:mm}" : " 全天";
         string tagPart = item.IsDdl ? " · 重要 DDL" : string.Empty;
-        return $"{item.Title}\n{datePart}{timePart}{tagPart}";
+        string hint = isOverduePending
+            ? "\n拖拽至上方日历或下方快捷区可续期"
+            : (!item.Done ? "\n拖拽至上方日历可调整日期" : string.Empty);
+        return $"{item.Title}\n{datePart}{timePart}{tagPart}{hint}";
     }
 }
 
@@ -265,6 +299,8 @@ public sealed partial class ScheduleGroupViewModel : ObservableObject
     public string Header { get; init; } = string.Empty;
     public bool ShowHeader { get; init; } = true;
     public bool IsTodayGroup { get; init; }
+    public DateOnly? DropTargetDate { get; init; }
+    public bool CanAcceptDrop => DropTargetDate.HasValue;
     public ObservableCollection<ScheduleEntryViewModel> Items { get; } = [];
 
     [ObservableProperty]
@@ -280,6 +316,9 @@ public partial class ScheduleViewModel : ObservableObject
     private DateOnly _today;
     private DateOnly _anchorMonday;
     private DateOnly _pickerDisplayMonth;
+    private string? _draggingItemId;
+    private ScheduleDragHoverZone _dragHoverZone = ScheduleDragHoverZone.None;
+    private DateOnly? _dragHoverDate;
 
     public static readonly string[] WeekdayHeaders = ["一", "二", "三", "四", "五", "六", "日"];
 
@@ -288,11 +327,13 @@ public partial class ScheduleViewModel : ObservableObject
     public ObservableCollection<ThreeWeekDayViewModel> ThreeWeekDays { get; } = [];
     public ObservableCollection<PickerDayViewModel> PickerDays { get; } = [];
     public ObservableCollection<ScheduleGroupViewModel> ScheduleGroups { get; } = [];
+    public ObservableCollection<QuickDropOptionViewModel> QuickDropOptions { get; } = [];
 
     [ObservableProperty]
     private string _headerRangeTitle = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CalendarBadgeText))]
     private string _rangeBadgeText = "未来三周";
 
     [ObservableProperty]
@@ -334,17 +375,37 @@ public partial class ScheduleViewModel : ObservableObject
     private string _emptyStateText = "未来三周暂无日程，在上方输入后按回车添加";
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTodayDropPlaceholder))]
-    private bool _isDraggingOverdueItem;
+    [NotifyPropertyChangedFor(nameof(CalendarBadgeText))]
+    private bool _isDraggingScheduleItem;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowTodayDropPlaceholder))]
-    private bool _hasTodayGroup;
+    private string _draggingItemTitle = string.Empty;
 
     [ObservableProperty]
-    private bool _isPlaceholderDropHighlighted;
+    [NotifyPropertyChangedFor(nameof(CalendarBadgeText))]
+    [NotifyPropertyChangedFor(nameof(HasDragHoverTarget))]
+    private string _dragHoverTargetLabel = string.Empty;
 
-    public bool ShowTodayDropPlaceholder => IsDraggingOverdueItem && !HasTodayGroup && !IsDateFiltered;
+    [ObservableProperty]
+    private bool _isHoveringPrevWeekNav;
+
+    [ObservableProperty]
+    private bool _isHoveringNextWeekNav;
+
+    [ObservableProperty]
+    private bool _isHoveringTodayNav;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRescheduleFeedback))]
+    private string _rescheduleFeedbackText = string.Empty;
+
+    public bool HasDragHoverTarget => !string.IsNullOrEmpty(DragHoverTargetLabel);
+
+    public bool HasRescheduleFeedback => !string.IsNullOrEmpty(RescheduleFeedbackText);
+
+    public string CalendarBadgeText => IsDraggingScheduleItem
+        ? (_dragHoverDate.HasValue ? $"→{_dragHoverDate.Value:MM/dd}" : "拖至日期")
+        : RangeBadgeText;
 
     public bool IsDateFiltered => SelectedFilterDate.HasValue;
 
@@ -717,10 +778,163 @@ public partial class ScheduleViewModel : ObservableObject
 
         target.SnoozeUntil = DateTime.Now.Add(duration);
         _storageService.SaveAll(_allItems);
+        SchedulesMutated?.Invoke();
         return true;
     }
 
-    public bool RescheduleToToday(string id)
+    public bool CanRescheduleItemToDate(ScheduleItem item, DateOnly targetDate, DateTime now)
+    {
+        if (item.Done)
+        {
+            return false;
+        }
+
+        var today = DateOnly.FromDateTime(now);
+        if (targetDate < today || targetDate == item.Date)
+        {
+            return false;
+        }
+
+        return true;
+    }
+
+    public bool CanRescheduleById(string id, DateOnly targetDate)
+    {
+        var item = _allItems.FirstOrDefault(x => x.Id == id);
+        return item != null && CanRescheduleItemToDate(item, targetDate, DateTime.Now);
+    }
+
+    public bool BeginDragReschedule(ScheduleEntryViewModel entry)
+    {
+        if (entry.Done)
+        {
+            return false;
+        }
+
+        var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
+        _today = today;
+        _draggingItemId = entry.Id;
+        DraggingItemTitle = entry.Title;
+        entry.IsDragging = true;
+        IsDraggingScheduleItem = true;
+        ClearDragHover();
+
+        var tomorrow = today.AddDays(1);
+        var baseDate = entry.Model.Date < today ? today : entry.Model.Date;
+        var candidates = new List<(string Label, DateOnly Date)>
+        {
+            ("今天", today),
+            ("明天", tomorrow)
+        };
+        if (entry.Model.Date == today)
+        {
+            candidates.Add(("后天", today.AddDays(2)));
+        }
+        candidates.Add(("+3天", baseDate.AddDays(3)));
+        candidates.Add(("+7天", baseDate.AddDays(7)));
+
+        QuickDropOptions.Clear();
+        var seenDates = new HashSet<DateOnly>();
+        foreach (var (label, date) in candidates)
+        {
+            if (QuickDropOptions.Count >= 4)
+            {
+                break;
+            }
+            if (!seenDates.Add(date) || !CanRescheduleItemToDate(entry.Model, date, now))
+            {
+                continue;
+            }
+
+            QuickDropOptions.Add(new QuickDropOptionViewModel
+            {
+                Label = label,
+                DateHint = date.ToString("MM/dd", CultureInfo.InvariantCulture),
+                TargetDate = date
+            });
+        }
+
+        RefreshCalendarDropTargetStates(now);
+        return true;
+    }
+
+    public void EndDragReschedule(ScheduleEntryViewModel? entry)
+    {
+        if (entry != null)
+        {
+            entry.IsDragging = false;
+        }
+
+        _draggingItemId = null;
+        DraggingItemTitle = string.Empty;
+        IsDraggingScheduleItem = false;
+        ClearDragHover();
+        IsHoveringPrevWeekNav = false;
+        IsHoveringNextWeekNav = false;
+        IsHoveringTodayNav = false;
+        QuickDropOptions.Clear();
+
+        foreach (var day in ThreeWeekDays)
+        {
+            day.IsValidDropTarget = false;
+            day.IsDropTargetHighlighted = false;
+        }
+
+        foreach (var group in ScheduleGroups)
+        {
+            group.IsDropTargetHighlighted = false;
+        }
+    }
+
+    public void SetDragHover(ScheduleDragHoverZone zone, DateOnly? targetDate)
+    {
+        _dragHoverZone = zone;
+        _dragHoverDate = targetDate;
+        DragHoverTargetLabel = targetDate.HasValue ? FormatHoverTargetLabel(targetDate.Value, _today) : string.Empty;
+        OnPropertyChanged(nameof(CalendarBadgeText));
+
+        foreach (var day in ThreeWeekDays)
+        {
+            day.IsDropTargetHighlighted = zone == ScheduleDragHoverZone.CalendarDay &&
+                                          targetDate.HasValue &&
+                                          day.Date == targetDate.Value &&
+                                          day.IsValidDropTarget;
+        }
+
+        foreach (var group in ScheduleGroups)
+        {
+            group.IsDropTargetHighlighted = zone == ScheduleDragHoverZone.ScheduleGroup &&
+                                            targetDate.HasValue &&
+                                            group.DropTargetDate == targetDate.Value;
+        }
+
+        foreach (var option in QuickDropOptions)
+        {
+            option.IsDropTargetHighlighted = zone == ScheduleDragHoverZone.QuickDropOption &&
+                                             targetDate.HasValue &&
+                                             option.TargetDate == targetDate.Value;
+        }
+
+        IsHoveringTodayNav = zone == ScheduleDragHoverZone.TodayNavButton;
+    }
+
+    public void ClearDragHover() => SetDragHover(ScheduleDragHoverZone.None, null);
+
+    public void ClearRescheduleFeedback() => RescheduleFeedbackText = string.Empty;
+
+    public void AnchorCalendarToCurrentWeek()
+    {
+        _today = DateOnly.FromDateTime(DateTime.Today);
+        var currentWeekMonday = GetMondayOfWeek(_today);
+        if (_anchorMonday != currentWeekMonday)
+        {
+            _anchorMonday = currentWeekMonday;
+            RebuildThreeWeekGrid();
+        }
+    }
+
+    public bool RescheduleToDate(string id, DateOnly targetDate, bool anchorCalendarToTarget = false)
     {
         var target = _allItems.FirstOrDefault(x => x.Id == id);
         if (target == null)
@@ -728,22 +942,65 @@ public partial class ScheduleViewModel : ObservableObject
             return false;
         }
 
-        var today = DateOnly.FromDateTime(DateTime.Today);
+        var now = DateTime.Now;
+        var today = DateOnly.FromDateTime(now);
         _today = today;
-        if (target.Date == today)
+        if (!CanRescheduleItemToDate(target, targetDate, now))
         {
             return false;
         }
 
-        target.Date = today;
+        var oldDate = target.Date;
+        bool wasOverdue = IsItemOverdue(target, now);
+
+        target.Date = targetDate;
         target.SnoozeUntil = null;
         target.NotifiedOneDay = false;
         target.NotifiedOneHour = false;
 
         _storageService.SaveAll(_allItems);
+
+        if (SelectedFilterDate.HasValue && SelectedFilterDate.Value == oldDate &&
+            !_allItems.Any(x => x.Date == oldDate))
+        {
+            SelectedFilterDate = targetDate;
+            DraftDate = targetDate;
+        }
+
+        if (anchorCalendarToTarget ||
+            (SelectedFilterDate == targetDate &&
+             (targetDate < _anchorMonday || targetDate > _anchorMonday.AddDays(20))))
+        {
+            _anchorMonday = GetMondayOfWeek(targetDate);
+        }
+
+        string targetLabel = FormatHoverTargetLabel(targetDate, _today);
+        RescheduleFeedbackText = wasOverdue
+            ? $"已续期至 {targetLabel}"
+            : $"已改期至 {targetLabel}";
+
         RebuildAll();
         SchedulesMutated?.Invoke();
         return true;
+    }
+
+    public bool RescheduleToToday(string id) =>
+        RescheduleToDate(id, DateOnly.FromDateTime(DateTime.Today), anchorCalendarToTarget: true);
+
+    private void RefreshCalendarDropTargetStates(DateTime now)
+    {
+        var draggingItem = !string.IsNullOrEmpty(_draggingItemId)
+            ? _allItems.FirstOrDefault(x => x.Id == _draggingItemId)
+            : null;
+
+        foreach (var day in ThreeWeekDays)
+        {
+            bool valid = draggingItem != null && CanRescheduleItemToDate(draggingItem, day.Date, now);
+            day.IsValidDropTarget = valid;
+            day.IsDropTargetHighlighted = valid &&
+                                          _dragHoverZone == ScheduleDragHoverZone.CalendarDay &&
+                                          _dragHoverDate == day.Date;
+        }
     }
 
     private void OnEntryToggleDone(ScheduleEntryViewModel entry)
@@ -832,6 +1089,11 @@ public partial class ScheduleViewModel : ObservableObject
                     Count: g.Count()
                 ));
 
+        var now = DateTime.Now;
+        var draggingItem = IsDraggingScheduleItem && !string.IsNullOrEmpty(_draggingItemId)
+            ? _allItems.FirstOrDefault(x => x.Id == _draggingItemId)
+            : null;
+
         ThreeWeekDays.Clear();
         for (int i = 0; i < 21; i++)
         {
@@ -841,6 +1103,7 @@ public partial class ScheduleViewModel : ObservableObject
 
             string weekday = WeekdayHeaders[((int)date.DayOfWeek + 6) % 7];
             string countSuffix = info.Count > 0 ? $" · {info.Count} 项待办" : string.Empty;
+            bool isValidDrop = draggingItem != null && CanRescheduleItemToDate(draggingItem, date, now);
 
             ThreeWeekDays.Add(new ThreeWeekDayViewModel
             {
@@ -852,7 +1115,11 @@ public partial class ScheduleViewModel : ObservableObject
                 IsSelected = SelectedFilterDate == date,
                 HasPendingDdl = info.HasDdl,
                 HasPendingNormal = info.HasNormal,
-                TooltipText = $"{date:yyyy年MM月dd日} 周{weekday}{countSuffix}"
+                TooltipText = $"{date:yyyy年MM月dd日} 周{weekday}{countSuffix}",
+                IsValidDropTarget = isValidDrop,
+                IsDropTargetHighlighted = isValidDrop &&
+                                          _dragHoverZone == ScheduleDragHoverZone.CalendarDay &&
+                                          _dragHoverDate == date
             });
         }
     }
@@ -919,7 +1186,6 @@ public partial class ScheduleViewModel : ObservableObject
             }
 
             IsEmptyList = filtered.Count == 0;
-            HasTodayGroup = false;
             EmptyStateText = $"{targetDate:yyyy-MM-dd} 暂无日程，可直接在上方输入添加";
             return;
         }
@@ -931,7 +1197,6 @@ public partial class ScheduleViewModel : ObservableObject
         AddGroupIfNonEmpty("未来三周", _allItems.Where(x => x.Date > tomorrow && x.Date <= threeWeekEnd), now);
         AddGroupIfNonEmpty("更晚", _allItems.Where(x => x.Date > threeWeekEnd), now);
 
-        HasTodayGroup = ScheduleGroups.Any(g => g.IsTodayGroup);
         IsEmptyList = ScheduleGroups.Count == 0;
         EmptyStateText = "未来三周暂无日程，在上方输入后按回车添加";
     }
@@ -944,11 +1209,19 @@ public partial class ScheduleViewModel : ObservableObject
             return;
         }
 
+        DateOnly? dropTargetDate = header switch
+        {
+            "今天" => _today,
+            "明天" => _today.AddDays(1),
+            _ => null
+        };
+
         var group = new ScheduleGroupViewModel
         {
             Header = header,
             ShowHeader = true,
-            IsTodayGroup = string.Equals(header, "今天", StringComparison.Ordinal)
+            IsTodayGroup = string.Equals(header, "今天", StringComparison.Ordinal),
+            DropTargetDate = dropTargetDate
         };
 
         foreach (var item in sorted)
@@ -999,6 +1272,33 @@ public partial class ScheduleViewModel : ObservableObject
         }
 
         return $"{start.Year}年{start.Month}月 — {end.Year}年{end.Month}月";
+    }
+
+    private static bool IsItemOverdue(ScheduleItem item, DateTime now)
+    {
+        if (item.Done)
+        {
+            return false;
+        }
+
+        var today = DateOnly.FromDateTime(now);
+        if (item.Date < today)
+        {
+            return true;
+        }
+
+        return item.Date == today && item.Time.HasValue && item.Date.ToDateTime(item.Time.Value) < now;
+    }
+
+    private static string FormatHoverTargetLabel(DateOnly date, DateOnly today)
+    {
+        int diff = date.DayNumber - today.DayNumber;
+        string md = date.ToString("MM/dd", CultureInfo.InvariantCulture);
+        if (diff == 0) return $"今天 {md}";
+        if (diff == 1) return $"明天 {md}";
+        if (diff == 2) return $"后天 {md}";
+        string weekday = WeekdayHeaders[((int)date.DayOfWeek + 6) % 7];
+        return $"{md} 周{weekday}";
     }
 
     private static string FormatCompactDateLabel(DateOnly date, DateOnly today)

@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using Renci.SshNet;
 using Renci.SshNet.Common;
 using MicaDesk.Helpers;
@@ -39,6 +40,8 @@ public sealed class SftpTransferService
     };
 
     private readonly SshConnectionService _sshService;
+
+    public string ConnectionKey => _sshService.ActiveProfileKey;
 
     public SftpTransferService(SshConnectionService sshService)
     {
@@ -506,51 +509,74 @@ public sealed class SftpTransferService
                 BufferSize,
                 useAsync: true);
 
-            // Default overwrite on name conflict (per confirmed spec)
-            await using var remoteStream = sftp.Open(task.RemoteFile, FileMode.Create, FileAccess.Write);
+            // Upload to a hidden same-directory .part temp file first, then atomically replace target
+            // so cancelled or interrupted uploads never truncate or corrupt an existing remote file.
+            string remoteTempPart = BuildRemoteTempPartPath(task.RemoteFile);
+            bool tempCreated = false;
 
-            long totalBytes = Math.Max(1, task.Size);
-            long transferred = 0;
-            var sw = Stopwatch.StartNew();
-            long lastReportMs = 0;
-            long lastReportBytes = 0;
-
-            int bytesRead;
-            while ((bytesRead = await localStream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
+            try
             {
-                await remoteStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(false);
-                transferred += bytesRead;
-
-                long nowMs = sw.ElapsedMilliseconds;
-                if (nowMs - lastReportMs >= 120 || transferred >= task.Size)
                 {
-                    double dtSec = Math.Max(0.05, (nowMs - lastReportMs) / 1000.0);
-                    double speed = (transferred - lastReportBytes) / dtSec;
-                    lastReportMs = nowMs;
-                    lastReportBytes = transferred;
+                    await using var remoteStream = sftp.Open(remoteTempPart, FileMode.Create, FileAccess.Write);
+                    tempCreated = true;
 
+                    long totalBytes = Math.Max(1, task.Size);
+                    long transferred = 0;
+                    var sw = Stopwatch.StartNew();
+                    long lastReportMs = 0;
+                    long lastReportBytes = 0;
+
+                    int bytesRead;
+                    while ((bytesRead = await localStream.ReadAsync(buffer.AsMemory(0, buffer.Length), ct).ConfigureAwait(false)) > 0)
+                    {
+                        await remoteStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct).ConfigureAwait(false);
+                        transferred += bytesRead;
+
+                        long nowMs = sw.ElapsedMilliseconds;
+                        if (nowMs - lastReportMs >= 120 || transferred >= task.Size)
+                        {
+                            double dtSec = Math.Max(0.05, (nowMs - lastReportMs) / 1000.0);
+                            double speed = (transferred - lastReportBytes) / dtSec;
+                            lastReportMs = nowMs;
+                            lastReportBytes = transferred;
+
+                            progress.Report(new TransferProgressInfo
+                            {
+                                IsActive = true,
+                                IsUpload = true,
+                                TitleText = title,
+                                SpeedText = FormatHelper.FormatSpeed(speed),
+                                Percent = task.Size == 0 ? 100 : (double)transferred / totalBytes * 100.0
+                            });
+                        }
+                    }
+
+                    await remoteStream.FlushAsync(ct).ConfigureAwait(false);
+                }
+
+                ct.ThrowIfCancellationRequested();
+                await Task.Run(() => ReplaceRemoteFileFromTemp(sftp, remoteTempPart, task.RemoteFile)).ConfigureAwait(false);
+                tempCreated = false;
+
+                if (task.Size == 0)
+                {
                     progress.Report(new TransferProgressInfo
                     {
                         IsActive = true,
                         IsUpload = true,
                         TitleText = title,
-                        SpeedText = FormatHelper.FormatSpeed(speed),
-                        Percent = task.Size == 0 ? 100 : (double)transferred / totalBytes * 100.0
+                        SpeedText = "0 KB/s",
+                        Percent = 100
                     });
                 }
             }
-
-            await remoteStream.FlushAsync(ct).ConfigureAwait(false);
-            if (task.Size == 0)
+            catch
             {
-                progress.Report(new TransferProgressInfo
+                if (tempCreated)
                 {
-                    IsActive = true,
-                    IsUpload = true,
-                    TitleText = title,
-                    SpeedText = "0 KB/s",
-                    Percent = 100
-                });
+                    TryDeleteRemoteTempFile(sftp, remoteTempPart);
+                }
+                throw;
             }
         }
     }
@@ -667,6 +693,60 @@ public sealed class SftpTransferService
             }
             catch { }
             throw;
+        }
+    }
+
+    private static string BuildRemoteTempPartPath(string remoteFilePath)
+    {
+        string normalized = NormalizeRemotePath(remoteFilePath);
+        string parentDir = GetParentRemotePath(normalized);
+        int lastSlash = normalized.LastIndexOf('/');
+        string fileName = lastSlash >= 0 ? normalized[(lastSlash + 1)..] : normalized;
+
+        string idSuffix = $".{Guid.NewGuid():N}.part";
+        string candidateName = $".{fileName}{idSuffix}";
+        string tempName = Encoding.UTF8.GetByteCount(candidateName) <= 250
+            ? candidateName
+            : $".micadesk-{Guid.NewGuid():N}.part";
+
+        return CombineRemotePath(parentDir, tempName);
+    }
+
+    private static void ReplaceRemoteFileFromTemp(SftpClient sftp, string tempRemotePath, string targetRemotePath)
+    {
+        try
+        {
+            // OpenSSH atomic POSIX rename (overwrites existing target in a single syscall).
+            sftp.RenameFile(tempRemotePath, targetRemotePath, isPosix: true);
+            return;
+        }
+        catch (Exception ex) when (
+            ex is not SshConnectionException
+            and not SshOperationTimeoutException
+            and not SftpPermissionDeniedException
+            and not ObjectDisposedException)
+        {
+            // Fallback for SFTP v3 servers that do not support posix-rename@openssh.com.
+            if (sftp.Exists(targetRemotePath))
+            {
+                sftp.DeleteFile(targetRemotePath);
+            }
+            sftp.RenameFile(tempRemotePath, targetRemotePath);
+        }
+    }
+
+    private static void TryDeleteRemoteTempFile(SftpClient sftp, string remoteTempPath)
+    {
+        try
+        {
+            if (sftp.IsConnected)
+            {
+                sftp.DeleteFile(remoteTempPath);
+            }
+        }
+        catch
+        {
+            // Best-effort cleanup; never mask the original cancellation or transfer error.
         }
     }
 

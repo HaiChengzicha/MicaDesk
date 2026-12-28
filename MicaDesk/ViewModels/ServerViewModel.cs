@@ -1122,13 +1122,20 @@ public partial class ServerViewModel : ObservableObject, IDisposable
             _mainViewModel.UpdateServerStatusBar($"{_profile.DisplayName} · 连接中...", _mainViewModel.StatusMetricsText, false, true, false);
         }
 
+        var cancelCts = new CancellationTokenSource();
         _monitorCts?.Cancel();
         _monitorCts?.Dispose();
-        _monitorCts = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        _monitorCts = cancelCts;
+
+        // 20s exceeds SshConnectionService ConnectTimeout (10s) + CommandTimeout (8s)
+        using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancelCts.Token, timeoutCts.Token);
+        var externalToken = cancelCts.Token;
+        var timeoutToken = timeoutCts.Token;
 
         try
         {
-            var metrics = await _monitorService.SampleAsync(_monitorCts.Token);
+            var metrics = await _monitorService.SampleAsync(linkedCts.Token);
             if (_disposed || !_isMonitorPollingAllowed || IsConfigMode) return;
 
             IsOnline = true;
@@ -1181,29 +1188,52 @@ public partial class ServerViewModel : ObservableObject, IDisposable
         }
         catch (OperationCanceledException)
         {
-            IsConnecting = false;
+            if (externalToken.IsCancellationRequested || _disposed || !_isMonitorPollingAllowed || IsConfigMode)
+            {
+                IsConnecting = false;
+                if (!_disposed && !IsOnline && !IsOfflineError)
+                {
+                    _mainViewModel.UpdateServerStatusBar(
+                        $"{_profile.DisplayName} · 未连接",
+                        _mainViewModel.StatusMetricsText,
+                        isOnline: false,
+                        isConnecting: false,
+                        isOfflineError: false);
+                }
+                return;
+            }
+
+            if (timeoutToken.IsCancellationRequested || _isMonitorPollingAllowed)
+            {
+                ApplyMonitorFailureState("连接超时：服务器响应过慢或网络不可达", "连接超时", "超时");
+            }
         }
         catch (Exception ex)
         {
             if (_disposed || !_isMonitorPollingAllowed || IsConfigMode) return;
-            IsOnline = false;
-            IsConnecting = false;
-            IsOfflineError = true;
-            HasConnectionError = true;
-            ConnectionErrorBanner = $"连接断开：{SimplifyError(ex)}";
-            LatencyText = "断开";
-
-            _mainViewModel.UpdateServerStatusBar(
-                $"{_profile.DisplayName} · 已断开",
-                _mainViewModel.StatusMetricsText,
-                isOnline: false,
-                isConnecting: false,
-                isOfflineError: true);
+            ApplyMonitorFailureState($"连接断开：{SimplifyError(ex)}", "已断开", "断开");
         }
         finally
         {
             _isMonitorSampling = false;
         }
+    }
+
+    private void ApplyMonitorFailureState(string bannerText, string statusSuffix, string latencyLabel)
+    {
+        IsOnline = false;
+        IsConnecting = false;
+        IsOfflineError = true;
+        HasConnectionError = true;
+        ConnectionErrorBanner = bannerText;
+        LatencyText = latencyLabel;
+
+        _mainViewModel.UpdateServerStatusBar(
+            $"{_profile.DisplayName} · {statusSuffix}",
+            _mainViewModel.StatusMetricsText,
+            isOnline: false,
+            isConnecting: false,
+            isOfflineError: true);
     }
 
     private async Task RefreshDrivesAsync()

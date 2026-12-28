@@ -28,7 +28,7 @@ public sealed class FilePreviewService
 
     public string GetCacheFilePath(RemoteFileItem item)
     {
-        string rawKey = $"{item.FullPath}|{item.SizeBytes}|{item.LastModified.Ticks}";
+        string rawKey = $"{_transferService.ConnectionKey}|{item.FullPath}|{item.SizeBytes}|{item.LastModified.Ticks}";
         byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(rawKey));
         string hex = Convert.ToHexString(hash)[..24].ToLowerInvariant();
         string rawExt = string.IsNullOrWhiteSpace(item.Extension) ? ".bin" : item.Extension.ToLowerInvariant();

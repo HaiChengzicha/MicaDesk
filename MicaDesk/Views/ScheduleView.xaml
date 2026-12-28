@@ -9,20 +9,79 @@
         <BooleanToVisibilityConverter x:Key="BoolToVis" />
     </UserControl.Resources>
 
-    <Grid Margin="12,10,12,8">
+    <Grid Margin="12,10,12,8"
+          AllowDrop="True"
+          DragOver="OnRootGridDragOver"
+          Drop="OnRootGridDrop">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
+        <!-- Floating drag preview overlay (non-hit-testable) -->
+        <Canvas x:Name="DragPreviewLayer"
+                Grid.RowSpan="3"
+                IsHitTestVisible="False"
+                Visibility="Collapsed"
+                Panel.ZIndex="100"
+                ClipToBounds="True">
+            <Border x:Name="DragPreviewCard"
+                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{DynamicResource SystemAccentColorPrimaryBrush}"
+                    BorderThickness="1"
+                    CornerRadius="7"
+                    Padding="8,5"
+                    Opacity="0.95">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="14" ShadowDepth="3" Opacity="0.32" Color="Black" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="CalendarLtr16"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                   Margin="0,0,5,0" />
+                    <TextBlock Text="{Binding DraggingItemTitle}"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}"
+                               MaxWidth="130"
+                               TextTrimming="CharacterEllipsis"
+                               VerticalAlignment="Center" />
+                    <Border Visibility="{Binding HasDragHoverTarget, Converter={StaticResource BoolToVis}}"
+                            Background="{DynamicResource AccentSoftFillBrush}"
+                            BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="4"
+                            Padding="5,1"
+                            Margin="6,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="{Binding DragHoverTargetLabel, StringFormat=→ {0}}"
+                                   Style="{StaticResource TabularTextStyle}"
+                                   FontSize="10.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    </Border>
+                </StackPanel>
+            </Border>
+        </Canvas>
+
         <!-- C.1 Top: Compact 3-Week Calendar (3 rows x 7 columns = 21 days) -->
         <Border Grid.Row="0"
                 Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
-                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"
                 BorderThickness="1"
                 CornerRadius="8"
                 Padding="10,8,10,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDraggingScheduleItem}" Value="True">
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
             <StackPanel>
                 <!-- Header row: Range title + subtle pill badge + < 今天 > -->
                 <Grid Margin="2,0,0,6">
@@ -38,33 +97,99 @@
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextFillColorPrimaryBrush}"
                                    VerticalAlignment="Center" />
-                        <Border Background="{DynamicResource SubtleFillColorSecondaryBrush}"
-                                CornerRadius="4"
+                        <Border CornerRadius="4"
                                 Padding="5,1.5"
                                 Margin="6,0,0,0"
                                 VerticalAlignment="Center">
-                            <TextBlock Text="{Binding RangeBadgeText}"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsDraggingScheduleItem}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock Text="{Binding CalendarBadgeText}"
+                                       FontSize="{StaticResource FontSizeMeta}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsDraggingScheduleItem}" Value="True">
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                <Setter Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
                         </Border>
                     </StackPanel>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Command="{Binding PreviousWeekCommand}"
-                                Style="{StaticResource SmallIconButtonStyle}"
+                                AllowDrop="True"
+                                DragEnter="OnPrevWeekNavDragOver"
+                                DragOver="OnPrevWeekNavDragOver"
+                                DragLeave="OnWeekNavDragLeave"
+                                Drop="OnWeekNavDrop"
                                 ToolTip="上一周">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHoveringPrevWeekNav}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
                             <ui:SymbolIcon Symbol="ChevronLeft16" FontSize="12" />
                         </Button>
                         <Button Command="{Binding GoTodayCommand}"
                                 Content="今天"
-                                Style="{StaticResource CompactPillButtonStyle}"
                                 Height="22"
                                 Padding="6,0"
                                 Margin="1,0"
-                                ToolTip="回到本周并清除日期筛选" />
+                                AllowDrop="True"
+                                DragEnter="OnTodayNavDragOver"
+                                DragOver="OnTodayNavDragOver"
+                                DragLeave="OnWeekNavDragLeave"
+                                Drop="OnTodayNavDrop"
+                                ToolTip="回到本周并清除日期筛选">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource CompactPillButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHoveringTodayNav}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
                         <Button Command="{Binding NextWeekCommand}"
-                                Style="{StaticResource SmallIconButtonStyle}"
+                                AllowDrop="True"
+                                DragEnter="OnNextWeekNavDragOver"
+                                DragOver="OnNextWeekNavDragOver"
+                                DragLeave="OnWeekNavDragLeave"
+                                Drop="OnWeekNavDrop"
                                 ToolTip="下一周">
+                            <Button.Style>
+                                <Style TargetType="Button" BasedOn="{StaticResource SmallIconButtonStyle}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsHoveringNextWeekNav}" Value="True">
+                                            <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
                             <ui:SymbolIcon Symbol="ChevronRight16" FontSize="12" />
                         </Button>
                     </StackPanel>
@@ -106,7 +231,12 @@
                                     Margin="0,1"
                                     Cursor="Hand"
                                     Background="Transparent"
-                                    BorderThickness="0">
+                                    BorderThickness="0"
+                                    AllowDrop="True"
+                                    DragEnter="OnCalendarDayDragOver"
+                                    DragOver="OnCalendarDayDragOver"
+                                    DragLeave="OnCalendarDayDragLeave"
+                                    Drop="OnCalendarDayDrop">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border x:Name="CellBorder"
@@ -183,6 +313,24 @@
                                                 <Setter TargetName="DdlDot" Property="Fill" Value="White" />
                                                 <Setter TargetName="NormalDot" Property="Fill" Value="#CCF0F0F0" />
                                             </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsValidDropTarget}" Value="True">
+                                                <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource AccentSoftBorderBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding IsDropTargetHighlighted}" Value="True">
+                                                <Setter TargetName="CellBorder" Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                <Setter TargetName="CellBorder" Property="BorderThickness" Value="1.75" />
+                                                <Setter TargetName="SelectedTint" Property="Opacity" Value="0.26" />
+                                                <Setter TargetName="DayLabel" Property="FontWeight" Value="SemiBold" />
+                                            </DataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsToday}" Value="True" />
+                                                    <Condition Binding="{Binding IsDropTargetHighlighted}" Value="True" />
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="CellBorder" Property="BorderBrush" Value="White" />
+                                                <Setter TargetName="CellBorder" Property="BorderThickness" Value="1.75" />
+                                                <Setter TargetName="SelectedTint" Property="Opacity" Value="0" />
+                                            </MultiDataTrigger>
                                         </ControlTemplate.Triggers>
                                     </ControlTemplate>
                                 </Button.Template>
@@ -626,6 +774,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <!-- Single-Day Filter Banner -->
@@ -683,10 +832,11 @@
                                             BorderThickness="1"
                                             Padding="2,2,2,4"
                                             Margin="0,0,0,8"
-                                            AllowDrop="{Binding IsTodayGroup}"
-                                            DragOver="OnTodayGroupDragOver"
-                                            DragLeave="OnTodayGroupDragLeave"
-                                            Drop="OnTodayGroupDrop">
+                                            AllowDrop="{Binding CanAcceptDrop}"
+                                            DragEnter="OnScheduleGroupDragOver"
+                                            DragOver="OnScheduleGroupDragOver"
+                                            DragLeave="OnScheduleGroupDragLeave"
+                                            Drop="OnScheduleGroupDrop">
                                         <Border.Style>
                                             <Style TargetType="Border">
                                                 <Setter Property="Background" Value="Transparent" />
@@ -717,7 +867,12 @@
                                                                 Margin="0,1"
                                                                 SnapsToDevicePixels="True"
                                                                 PreviewMouseLeftButtonDown="OnScheduleRowMouseDown"
-                                                                PreviewMouseMove="OnScheduleRowMouseMove">
+                                                                PreviewMouseMove="OnScheduleRowMouseMove"
+                                                                ContextMenuOpening="OnRowContextMenuOpening">
+                                                            <Border.ContextMenu>
+                                                                <ContextMenu Opened="OnRowContextMenuOpened"
+                                                                             Closed="OnAnyPopupClosed" />
+                                                            </Border.ContextMenu>
                                                     <StackPanel>
                                                         <!-- Row 1: Main Schedule Entry -->
                                                         <Grid ToolTip="{Binding TooltipText}">
@@ -1049,8 +1204,11 @@
                                                         <Setter TargetName="CountdownLabel" Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
                                                         <Setter TargetName="RowBorder" Property="Opacity" Value="0.65" />
                                                     </DataTrigger>
-                                                    <DataTrigger Binding="{Binding IsOverduePastDay}" Value="True">
+                                                    <DataTrigger Binding="{Binding CanDragReschedule}" Value="True">
                                                         <Setter TargetName="RowBorder" Property="Cursor" Value="Hand" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsDragging}" Value="True">
+                                                        <Setter TargetName="RowBorder" Property="Opacity" Value="0.42" />
                                                     </DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
@@ -1061,38 +1219,111 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
-
-                        <!-- Fallback drop zone when dragging an overdue item and Today currently has no tasks -->
-                        <Border Visibility="{Binding ShowTodayDropPlaceholder, Converter={StaticResource BoolToVis}}"
-                                AllowDrop="True"
-                                CornerRadius="8"
-                                BorderThickness="1"
-                                Padding="10,12"
-                                Margin="2,0,2,8"
-                                DragOver="OnTodayPlaceholderDragOver"
-                                DragLeave="OnTodayPlaceholderDragLeave"
-                                Drop="OnTodayPlaceholderDrop">
-                            <Border.Style>
-                                <Style TargetType="Border">
-                                    <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
-                                    <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsPlaceholderDropHighlighted}" Value="True">
-                                            <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
-                                            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Border.Style>
-                            <TextBlock Text="松开鼠标移至「今天」"
-                                       FontSize="{StaticResource FontSizeMeta}"
-                                       FontWeight="Medium"
-                                       Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
-                                       HorizontalAlignment="Center" />
-                        </Border>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>
+
+            <!-- Floating confirmation toast after renewing/rescheduling -->
+            <Border Grid.Row="1"
+                    Visibility="{Binding HasRescheduleFeedback, Converter={StaticResource BoolToVis}}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Bottom"
+                    Margin="0,0,0,8"
+                    Padding="10,5"
+                    CornerRadius="12"
+                    Background="{DynamicResource SolidBackgroundFillColorSecondaryBrush}"
+                    BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                    BorderThickness="1"
+                    IsHitTestVisible="False">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.28" Color="Black" />
+                </Border.Effect>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="Checkmark16"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource SystemAccentColorPrimaryBrush}"
+                                   Margin="0,0,5,0" />
+                    <TextBlock Text="{Binding RescheduleFeedbackText}"
+                               Style="{StaticResource TabularTextStyle}"
+                               FontSize="{StaticResource FontSizeMeta}"
+                               FontWeight="Medium"
+                               Foreground="{DynamicResource TextFillColorPrimaryBrush}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Quick-Renew Drop Bar shown at bottom while dragging an item -->
+            <Border Grid.Row="2"
+                    Visibility="{Binding IsDraggingScheduleItem, Converter={StaticResource BoolToVis}}"
+                    Background="{DynamicResource CardBackgroundFillColorDefaultBrush}"
+                    BorderBrush="{DynamicResource AccentSoftBorderBrush}"
+                    BorderThickness="1"
+                    CornerRadius="8"
+                    Padding="6,5"
+                    Margin="0,6,0,0">
+                <StackPanel>
+                    <TextBlock Text="拖至上方日历任意日期，或松手快捷续期"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               HorizontalAlignment="Center"
+                               Margin="0,0,0,4" />
+                    <ItemsControl ItemsSource="{Binding QuickDropOptions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <UniformGrid Rows="1" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:QuickDropOptionViewModel}">
+                                <Border x:Name="OptionPill"
+                                        CornerRadius="6"
+                                        BorderThickness="1"
+                                        Padding="4,5"
+                                        Margin="2,0"
+                                        AllowDrop="True"
+                                        DragEnter="OnQuickDropOptionDragOver"
+                                        DragOver="OnQuickDropOptionDragOver"
+                                        DragLeave="OnQuickDropOptionDragLeave"
+                                        Drop="OnQuickDropOptionDrop">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Setter Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                                            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsDropTargetHighlighted}" Value="True">
+                                                    <Setter Property="Background" Value="{DynamicResource AccentSoftFillBrush}" />
+                                                    <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColorPrimaryBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="{Binding Label}"
+                                                   FontSize="{StaticResource FontSizeMeta}"
+                                                   FontWeight="SemiBold"
+                                                   HorizontalAlignment="Center">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding IsDropTargetHighlighted}" Value="True">
+                                                            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <TextBlock Text="{Binding DateHint}"
+                                                   Style="{StaticResource TabularTextStyle}"
+                                                   FontSize="10"
+                                                   Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                                                   HorizontalAlignment="Center" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>
